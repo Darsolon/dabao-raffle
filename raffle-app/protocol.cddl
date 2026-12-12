@@ -1,23 +1,18 @@
-; dabao Ethereum burner: custom CBOR protocol (message type 0x02).
+; dabao raffle box: custom CBOR protocol (message types 0x02 and 0x03).
 ;
 ; Transport envelope (both directions, all transports):
 ;   length (4 bytes, big-endian) || type (1 byte) || message
 ; `length` counts `type` and `message`, at most 65536.
-; type 0x01: ERC-4527 CBOR. Request: eth-sign-request. Supported data types:
-;            1 eth-transaction-data (legacy, EIP-155 or pre-EIP-155),
-;            2 eth-typed-data (EIP-712 JSON, v = 27/28),
-;            3 eth-raw-bytes (EIP-191 personal_sign, v = 27/28) and
-;            4 eth-typed-transaction (EIP-1559, EIP-7702).
-;            The burner has no screen: every request is signed at once,
-;            without review.
-;            Reply on success: eth-signature (type 0x01), with request-id echoed.
-;            Any failure (decoding, `address` not matching this device's key
-;            at the path) is an error-response in a type 0x02 envelope.
-; type 0x02: the messages below.
+; type 0x01: removed (was ERC-4527 signing): answered with error-response
+;            `unsupported`. The raffle box signs nothing but its own draws.
+; type 0x02: get-address and get-version, below (integer keys).
+; type 0x03: draw-request, below (text keys). Reply on success:
+;            draw-response in a type 0x03 envelope; any failure is an
+;            error-response in a type 0x02 envelope.
 ; Over USB HID the envelope is cut into 64-byte reports, the last one padded
 ; with zeros; one request at a time.
 
-request = get-address / get-version
+request = get-address / get-version     ; type 0x02
 
 ; Return the public key, address and chain code at `path`, at once.
 get-address = {
@@ -30,7 +25,7 @@ get-version = {
   command: 2,
 }
 
-response = address-response / version-response / error-response
+response = address-response / version-response / error-response   ; type 0x02
 
 address-response = {
   status: 0,
@@ -50,12 +45,12 @@ error-response = {
 }
 
 error-code = &(
-  user-rejected: 1,               ; not used by the burner (no user approval)
-  invalid-request: 2,             ; bad envelope, CBOR or keypath
-  unsupported: 3,                 ; unknown command or message type
-  busy: 4,                        ; not used by the burner
-  internal: 5,
-  not-ready: 6,                   ; not used by the burner
+  user-rejected: 1,               ; not used (no user approval)
+  invalid-request: 2,             ; bad envelope, CBOR, keypath or draw-request
+  unsupported: 3,                 ; unknown command or message type (incl. 0x01)
+  busy: 4,                        ; not used
+  internal: 5,                    ; e.g. the draw counter can't be read or stored
+  not-ready: 6,                   ; not used
 )
 
 command = 1
@@ -66,6 +61,44 @@ address = 3
 chain-code = 4
 version = 5
 message = 6
+
+; type 0x03: one raffle draw. Exactly these six keys, each once.
+; The device takes 32 bytes from the TRNG (`random`), increments and stores
+; its persistent draw counter (`draw`, from 1, never repeated, gaps possible
+; after a failure), computes
+;   pick = (random as a big-endian 256-bit integer mod remaining) + 1
+; and signs draw-text as an EIP-191 personal message with the key at
+; m/44'/60'/0'/0/0.
+draw-request = {
+  "mode": "winners" / "prize-bag",
+  "raffle": tstr,                 ; any name or alias: 1..64 characters (not
+                                  ; bytes), not only spaces, no leading or
+                                  ; trailing space, no control characters,
+                                  ; U+2028 or U+2029 (it must stay on one line)
+  "list_sha256": bstr .size 32,   ; SHA-256 of the participant list
+  "total": 1..100000,
+  "remaining": uint,              ; 1..total
+  "prev": bstr .size 32 / null,   ; SHA-256 of the previous draw's message
+}
+
+draw-response = {
+  "message": tstr,                ; draw-text, exactly as signed
+  "signature": bstr .size 65,     ; r || s || v, v = 27 or 28
+  "address": tstr,                ; EIP-55 address of m/44'/60'/0'/0/0
+}
+
+; draw-text: these ten lines joined with "\n" (LF), no trailing newline;
+; hex is lowercase, without "0x"; numbers are decimal without leading zeros.
+;   Dabao Raffle Box v1
+;   mode: <winners | prize-bag>
+;   raffle: <raffle>
+;   list-sha256: <64 hex>
+;   total: <total>
+;   remaining: <remaining>
+;   prev: <64 hex, or none>
+;   draw: <draw counter>
+;   random: <64 hex>
+;   pick: <pick>
 
 ; from ERC-4527 (crypto-keypath, CDDL for key path); index ranges and
 ; wildcards are rejected by this application

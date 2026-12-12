@@ -1,15 +1,15 @@
 [package]
-name = "dabao-eth-burner"
+name = "dabao-raffle-box"
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-description = "Ethereum burner signer for a bare dabao (Xous, no screen, USB HID)"
+description = "Raffle box for a bare dabao (Xous, no screen, USB HID): TRNG draws signed with EIP-191"
 
 # Built on its own, then handed to xous-core's xtask as a binary.
 [workspace]
 
 [[bin]]
-name = "eth-burner"
+name = "raffle-box"
 path = "src/main.rs"
 
 [dependencies]
@@ -19,7 +19,7 @@ xous-names = { package = "xous-api-names", version = "0.9.72" }
 log-server = { package = "xous-api-log", version = "0.1.70" }
 ciborium = "0.2"
 
-# Ethereum: derivation, addresses, ERC-4527 decoding and signing
+# Ethereum: derivation, addresses, keypath decoding (get-address), EIP-191 signing
 signer-core = { path = "../../ethereum-app/common-eth-signer/crates/core" }
 signer-signing = { path = "../../ethereum-app/common-eth-signer/crates/signing" }
 signer-decoding = { path = "../../ethereum-app/common-eth-signer/crates/decoding" }
@@ -37,6 +37,10 @@ bao1x-api = { path = "../../xous-core/libs/bao1x-api", optional = true, features
 keystore-api = { path = "../../xous-core/libs/keystore-api", optional = true, features = ["gen2", "app-keys"] }
 xous-ipc = { version = "0.10.11", optional = true }
 utralib = { version = "0.1.27", optional = true, default-features = false }
+
+[dev-dependencies]
+# independent EIP-191 signature recovery in tests (already a dependency of signer-signing)
+k256 = { version = "0.13", features = ["ecdsa"] }
 
 [features]
 board-dabao = ["usb-bao1x", "bao1x-api", "keystore-api", "xous-ipc"]

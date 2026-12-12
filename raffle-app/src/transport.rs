@@ -4,8 +4,8 @@
 //! * device: the dabao vendor HID interface (`usb-bao1x/generic-hid`, 64-byte
 //!   reports, plain chunking, see `protocol::to_reports`);
 //! * emulator: a TCP socket carrying the raw frames, on 127.0.0.1 port
-//!   `ETH_BURNER_PORT` (default 7600).
-use crate::protocol::{self, ErrorCode, Request, TYPE_CUSTOM, TYPE_ERC4527};
+//!   `RAFFLE_BOX_PORT` (default 7600).
+use crate::protocol::{self, ErrorCode, Request, TYPE_CUSTOM, TYPE_DRAW};
 
 /// Answers a request that `handle` doesn't answer itself (`ty`, message);
 /// returns the reply frame.
@@ -24,7 +24,7 @@ pub fn handle(body: &[u8], app: &mut impl Handler) -> Vec<u8> {
         Err(e) => return error_frame(e, "empty message"),
     };
     match ty {
-        TYPE_ERC4527 => app.request(ty, message),
+        TYPE_DRAW => app.request(ty, message),
         TYPE_CUSTOM => match protocol::decode_request(message) {
             Ok(Request::GetVersion) => {
                 protocol::encode_frame(TYPE_CUSTOM, &protocol::version_response(crate::VERSION))
@@ -32,6 +32,7 @@ pub fn handle(body: &[u8], app: &mut impl Handler) -> Vec<u8> {
             Ok(Request::GetAddress(_)) => app.request(ty, message),
             Err(e) => error_frame(e, "bad request"),
         },
+        // includes 0x01 (ERC-4527 signing), removed from the raffle box
         _ => error_frame(ErrorCode::Unsupported, "unknown message type"),
     }
 }
@@ -39,7 +40,7 @@ pub fn handle(body: &[u8], app: &mut impl Handler) -> Vec<u8> {
 #[cfg(not(target_os = "xous"))]
 pub fn serve(mut app: impl Handler) -> ! {
     use std::io::{Read, Write};
-    let port: u16 = std::env::var("ETH_BURNER_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7600);
+    let port: u16 = std::env::var("RAFFLE_BOX_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7600);
     let listener = std::net::TcpListener::bind(("127.0.0.1", port)).expect("can't bind the emulator socket");
     log::info!("emulator transport: listening on 127.0.0.1:{port}");
     loop {

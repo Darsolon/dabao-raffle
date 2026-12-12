@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the dabao Ethereum burner, for the emulator and/or the device.
+# Build the dabao raffle box, for the emulator and/or the device.
 # Expects xous-core checked out next to ethereum-app (../../xous-core) and the
 # Xous toolchain installed (`cargo xtask install-toolkit` in xous-core).
 #   ./build.sh emu     host binary for `cargo xtask dabao-emu`
@@ -14,9 +14,9 @@ case "$what" in
 esac
 if [ "$what" = emu ] || [ "$what" = all ]; then
     cargo build --release
-    echo "emulator binary: $(pwd)/target/release/eth-burner"
+    echo "emulator binary: $(pwd)/target/release/raffle-box"
 fi
 if [ "$what" = device ] || [ "$what" = all ]; then
     cargo build --release --target riscv32imac-unknown-xous-elf --features board-dabao,bao1x
-    echo "device binary: $(pwd)/target/riscv32imac-unknown-xous-elf/release/eth-burner"
+    echo "device binary: $(pwd)/target/riscv32imac-unknown-xous-elf/release/raffle-box"
 fi

@@ -1116,12 +1116,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "dabao-eth-burner"
+name = "dabao-raffle-box"
 version = "0.1.0"
 dependencies = [
  "bao1x-api",
  "ciborium",
  "getrandom 0.2.12",
+ "k256",
  "keystore-api",
  "log",
  "sha2",

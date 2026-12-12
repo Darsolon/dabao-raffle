@@ -1,12 +1,14 @@
-//! Wire protocol: `length (u32 BE) || type (u8) || message`, and the custom
-//! CBOR messages (type 0x02) described in `protocol.cddl`.
+//! Wire protocol: `length (u32 BE) || type (u8) || message`, the custom
+//! CBOR messages (type 0x02) and the raffle draw (type 0x03) described in
+//! `protocol.cddl`.
+use crate::raffle::{self, Draw, Mode};
 use ciborium::value::{Integer, Value};
 use signer_core::DerivationPath;
 
-/// ERC-4527 CBOR: `eth-sign-request` in, `eth-signature` out.
-pub const TYPE_ERC4527: u8 = 0x01;
 /// Custom CBOR commands (`protocol.cddl`).
 pub const TYPE_CUSTOM: u8 = 0x02;
+/// Raffle draw: text-keyed CBOR request and reply (`protocol.cddl`).
+pub const TYPE_DRAW: u8 = 0x03;
 /// Largest `type || message` accepted.
 pub const MAX_LEN: usize = 65536;
 /// Deepest derivation path accepted.
@@ -103,6 +105,53 @@ pub fn decode_request(message: &[u8]) -> Result<Request, ErrorCode> {
     }
 }
 
+/// The value of text key `key`; `None` if absent.
+fn field<'a>(map: &'a [(Value, Value)], key: &str) -> Option<&'a Value> {
+    map.iter().find(|(k, _)| matches!(k, Value::Text(t) if t == key)).map(|(_, v)| v)
+}
+
+fn bytes32(v: &Value) -> Option<[u8; 32]> {
+    match v {
+        Value::Bytes(b) => b.as_slice().try_into().ok(),
+        _ => None,
+    }
+}
+
+const DRAW_KEYS: [&str; 6] = ["mode", "raffle", "list_sha256", "total", "remaining", "prev"];
+
+/// Decode and validate a DRAW request: exactly the six text keys, each once.
+pub fn decode_draw(message: &[u8]) -> Result<Draw, ErrorCode> {
+    let bad = ErrorCode::InvalidRequest;
+    let value: Value = ciborium::from_reader(message).map_err(|_| bad)?;
+    let Value::Map(map) = value else { return Err(bad) };
+    // six entries, and every one of the six keys found below: no extra or repeated key
+    if map.len() != DRAW_KEYS.len() {
+        return Err(bad);
+    }
+    let get = |key| field(&map, key).ok_or(bad);
+
+    let mode = match get("mode")? {
+        Value::Text(t) => Mode::parse(t).ok_or(bad)?,
+        _ => return Err(bad),
+    };
+    let raffle = match get("raffle")? {
+        Value::Text(t) if raffle::valid_raffle_name(t) => t.clone(),
+        _ => return Err(bad),
+    };
+    let list_sha256 = bytes32(get("list_sha256")?).ok_or(bad)?;
+    let total = get("total").map(as_u64)?.ok_or(bad)?;
+    let remaining = get("remaining").map(as_u64)?.ok_or(bad)?;
+    if !(1..=u64::from(raffle::MAX_TOTAL)).contains(&total) || !(1..=total).contains(&remaining) {
+        return Err(bad);
+    }
+    let prev = match get("prev")? {
+        Value::Null => None,
+        v => Some(bytes32(v).ok_or(bad)?),
+    };
+    // both <= MAX_TOTAL, checked above
+    Ok(Draw { mode, raffle, list_sha256, total: total as u32, remaining: remaining as u32, prev })
+}
+
 fn encode(entries: Vec<(Value, Value)>) -> Vec<u8> {
     let mut out = Vec::new();
     ciborium::into_writer(&Value::Map(entries), &mut out).expect("CBOR into a Vec cannot fail");
@@ -120,6 +169,15 @@ pub fn address_response(public_key: &[u8; 65], address: &str, chain_code: &[u8; 
 
 pub fn version_response(version: &str) -> Vec<u8> {
     encode(vec![(int(KEY_STATUS), int(0)), (int(KEY_VERSION), Value::Text(version.into()))])
+}
+
+/// DRAW reply: the signed text, `r || s || v` and the signer's address.
+pub fn draw_response(message: &str, signature: &[u8; 65], address: &str) -> Vec<u8> {
+    encode(vec![
+        (Value::Text("message".into()), Value::Text(message.into())),
+        (Value::Text("signature".into()), Value::Bytes(signature.to_vec())),
+        (Value::Text("address".into()), Value::Text(address.into())),
+    ])
 }
 
 pub fn error_response(code: ErrorCode, message: &str) -> Vec<u8> {
@@ -195,7 +253,11 @@ mod tests {
     fn keypath(components: &[(u64, bool)], tagged: bool) -> Value {
         let comps = components.iter().flat_map(|&(i, h)| [int(i), Value::Bool(h)]).collect();
         let map = Value::Map(vec![(int(1), Value::Array(comps))]);
-        if tagged { Value::Tag(304, Box::new(map)) } else { map }
+        if tagged {
+            Value::Tag(304, Box::new(map))
+        } else {
+            map
+        }
     }
 
     fn request(entries: Vec<(Value, Value)>) -> Vec<u8> {
@@ -243,6 +305,101 @@ mod tests {
         assert_eq!(get(&m, 2), Some(&Value::Bytes(vec![4u8; 65])));
         assert_eq!(get(&m, 3), Some(&Value::Text("0xAb".into())));
         assert_eq!(get(&m, 4), Some(&Value::Bytes(vec![7u8; 32])));
+    }
+
+    fn draw_request(overrides: &[(&str, Value)], drop: &[&str]) -> Vec<u8> {
+        let mut entries = vec![
+            ("mode", Value::Text("winners".into())),
+            ("raffle", Value::Text("TBC Sponsor Night".into())),
+            ("list_sha256", Value::Bytes(vec![0xab; 32])),
+            ("total", int(42)),
+            ("remaining", int(41)),
+            ("prev", Value::Null),
+        ];
+        for (k, v) in overrides {
+            match entries.iter_mut().find(|(key, _)| key == k) {
+                Some(e) => e.1 = v.clone(),
+                None => entries.push((k, v.clone())),
+            }
+        }
+        entries.retain(|(k, _)| !drop.contains(k));
+        encode(entries.into_iter().map(|(k, v)| (Value::Text(k.into()), v)).collect())
+    }
+
+    #[test]
+    fn decodes_draws() {
+        let d = decode_draw(&draw_request(&[], &[])).unwrap();
+        assert_eq!(
+            d,
+            Draw {
+                mode: Mode::Winners,
+                raffle: "TBC Sponsor Night".into(),
+                list_sha256: [0xab; 32],
+                total: 42,
+                remaining: 41,
+                prev: None,
+            }
+        );
+        let d = decode_draw(&draw_request(
+            &[("mode", Value::Text("prize-bag".into())), ("prev", Value::Bytes(vec![1; 32]))],
+            &[],
+        ))
+        .unwrap();
+        assert_eq!((d.mode, d.prev), (Mode::PrizeBag, Some([1; 32])));
+        // limits that are still valid
+        for (total, remaining) in [(1, 1), (100_000, 100_000), (100_000, 1)] {
+            assert!(decode_draw(&draw_request(&[("total", int(total)), ("remaining", int(remaining))], &[]))
+                .is_ok());
+        }
+        assert!(decode_draw(&draw_request(&[("raffle", Value::Text("x".repeat(64)))], &[])).is_ok());
+        assert!(decode_draw(&draw_request(&[("raffle", Value::Text("Bob".into()))], &[])).is_ok());
+    }
+
+    #[test]
+    fn rejects_bad_draws() {
+        let bad: Vec<Vec<u8>> = vec![
+            draw_request(&[("mode", Value::Text("loser".into()))], &[]),
+            draw_request(&[("mode", int(1))], &[]),
+            draw_request(&[("raffle", Value::Text("x".repeat(65)))], &[]),
+            draw_request(&[("raffle", Value::Text("".into()))], &[]),
+            draw_request(&[("raffle", Value::Text(" ".into()))], &[]),
+            draw_request(&[("raffle", Value::Text("a\npick: 1".into()))], &[]),
+            draw_request(&[("list_sha256", Value::Bytes(vec![0; 31]))], &[]),
+            draw_request(&[("list_sha256", Value::Text("ab".repeat(32)))], &[]),
+            draw_request(&[("total", int(0)), ("remaining", int(0))], &[]),
+            draw_request(&[("total", int(100_001))], &[]),
+            draw_request(&[("remaining", int(0))], &[]),
+            draw_request(&[("remaining", int(43))], &[]),
+            draw_request(&[("total", Value::Integer((-1).into()))], &[]),
+            draw_request(&[("prev", Value::Bytes(vec![0; 33]))], &[]),
+            draw_request(&[("prev", Value::Text("none".into()))], &[]),
+            draw_request(&[], &["prev"]),
+            draw_request(&[("extra", int(1))], &[]),
+            // a repeated key in place of a missing one
+            encode(vec![
+                (Value::Text("mode".into()), Value::Text("winners".into())),
+                (Value::Text("mode".into()), Value::Text("winners".into())),
+                (Value::Text("list_sha256".into()), Value::Bytes(vec![0; 32])),
+                (Value::Text("total".into()), int(2)),
+                (Value::Text("remaining".into()), int(2)),
+                (Value::Text("prev".into()), Value::Null),
+            ]),
+            vec![0xff, 0x00],
+            encode(vec![(int(1), int(3))]),
+        ];
+        for (i, r) in bad.iter().enumerate() {
+            assert_eq!(decode_draw(r), Err(ErrorCode::InvalidRequest), "case {i}");
+        }
+    }
+
+    #[test]
+    fn encodes_draw_responses() {
+        let r: Value = ciborium::from_reader(&draw_response("hi", &[9u8; 65], "0xAb")[..]).unwrap();
+        let Value::Map(m) = r else { panic!() };
+        assert_eq!(field(&m, "message"), Some(&Value::Text("hi".into())));
+        assert_eq!(field(&m, "signature"), Some(&Value::Bytes(vec![9u8; 65])));
+        assert_eq!(field(&m, "address"), Some(&Value::Text("0xAb".into())));
+        assert_eq!(m.len(), 3);
     }
 
     #[test]
