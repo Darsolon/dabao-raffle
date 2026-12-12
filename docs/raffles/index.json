@@ -1,6 +1,14 @@
 {
   "raffles": [
     {
+      "slug": "dabao-event",
+      "raffle": "Dabao Event",
+      "mode": "prize-bag",
+      "entries": 25,
+      "draws": 15,
+      "closed_at": "2026-12-12T17:50:01+00:00"
+    },
+    {
       "slug": "test-bag",
       "raffle": "Test Bag",
       "mode": "prize-bag",
@@ -13,7 +21,7 @@
       "raffle": "Test Winners",
       "mode": "winners",
       "entries": 10,
-      "draws": 3,
+      "draws": 4,
       "closed_at": null
     }
   ]

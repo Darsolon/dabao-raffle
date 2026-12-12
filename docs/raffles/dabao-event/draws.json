@@ -1,0 +1,187 @@
+{
+  "raffle": "Dabao Event",
+  "list_sha256": "d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb",
+  "closed_at": "2026-12-12T17:50:01+00:00",
+  "draws": [
+    {
+      "draw": 6,
+      "pick": 11,
+      "remaining": 25,
+      "entry": {
+        "id": 11,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 25\nprev: none\ndraw: 6\nrandom: ce0eed2f5482a8986a64c5092b9b220a4e24598d594c472f8fa1cc269e380e6b\npick: 11",
+      "signature": "0xbeff7c38d8b973a4da0abe9832b27094745f02e769c95b6ec6bfec8b28c146b068fad91c59f140565040e60350cc0600463c925fe67c07b5190f7252f0697a3c1c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 7,
+      "pick": 10,
+      "remaining": 24,
+      "entry": {
+        "id": 10,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 24\nprev: eceb06fb3c1f6f8b2c4fd5602d28c009f90790dfa1cc574b87c15c2ed29e0eb8\ndraw: 7\nrandom: 4a5a9de09004077cd06e633dbdd30df5babf3b7df239b6a6db3498eb0955baa9\npick: 10",
+      "signature": "0xffd3e2d440b93b17daecb514b5236c9d76de02aab2976ea5f6bd7d3535bbfad67e23289c4cdb76fbbbdf16aa7f4ad5922d2e6ec855a9f1da07fba598864fb3381b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 8,
+      "pick": 10,
+      "remaining": 23,
+      "entry": {
+        "id": 12,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 23\nprev: bb847b5e14e1d7f020e97d80da1f386f8dc0372d7331b7c5399c878b65a13190\ndraw: 8\nrandom: 7afdd65023cb04034f0c819641f3a04422f3cdb2f34da3368525354945f2b295\npick: 10",
+      "signature": "0x9ac2cc86f7d3978b59d711294b4109e04e7cb21ce01d8c7d178b0ef931da8e0e6ad2cc3bce20842d9d32684bd89d36329d09fd62cc697f15ed4184b2fb5e81511b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 9,
+      "pick": 15,
+      "remaining": 22,
+      "entry": {
+        "id": 18,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 22\nprev: b4b51fa5046c6e10bcacfec5b4562732a57953964fd5684009c1e9c44276e4e4\ndraw: 9\nrandom: 5346cf6203f4f56b9105784bc0f913123185d78153791675c1fb458c6f15aa6c\npick: 15",
+      "signature": "0x4b211c3b47ae6ede209ae89dcd0e9bf84fe21177fcb0cd6d8263aec8320be86e70dbbcd2002a478415b8ac7847ddd85fcf7edd4e5748319d77e7ad0b2cc3e5a21c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 10,
+      "pick": 13,
+      "remaining": 22,
+      "entry": {
+        "id": 16,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 22\nprev: 1a47dae73128ca8bbf60038612f24c2fe7e6a7ad9c31babe662a69151398a310\ndraw: 10\nrandom: 89d0aee4cb15910f9dee51c3c961d8a8bdc12cf26dac07acf513698f616237ba\npick: 13",
+      "signature": "0x589da9b0ba469f9dfbef083c228894f9a0662a7c39b75f63400a97ec9d67eb504f9824890101eb010eff1b48a52e091da241ff40eeba05e45d2a0fef58c6f05b1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 11,
+      "pick": 3,
+      "remaining": 22,
+      "entry": {
+        "id": 3,
+        "name": "T-Shirt"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 22\nprev: ec01b230b98465a70dc5ee7e11bd17dd8ae354c03c3445fec18bd77657409865\ndraw: 11\nrandom: e1142a3283c9369d05ad90f594cb70b3dd3648e16ca632aeb6f402df5b14dd58\npick: 3",
+      "signature": "0x3443306c1acb3bab4be8e74d8f297aecc0e061c64fe9b64bb1d64febd7ddb4103b468029c79a851cb1b301727b6b14d551c67a02eb0c4c42c0c2322fe8085d581c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 12,
+      "pick": 8,
+      "remaining": 21,
+      "entry": {
+        "id": 9,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 21\nprev: c12eeb33b25a5ab4386d85c07aaee1674ba715ceda86cc65ca94289d590b5534\ndraw: 12\nrandom: 6b5156b7c2ac993c4fd9e2659ef95c6bf75fb56f9321889099179b21741cf376\npick: 8",
+      "signature": "0x7045d79320c0a559bb23ca9396154a9f2d31f372526893a3f9e581035955ec785742a1b4c886c8caa408dc9d48cda6f6e16bc0b7277f3acce0a5e2757a210c531b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 13,
+      "pick": 5,
+      "remaining": 20,
+      "entry": {
+        "id": 6,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 20\nprev: 70d0db10a8b16d03234ebe029ce7d8e8fd46e7ad249d139e5518336decd2b1b7\ndraw: 13\nrandom: 5a57bd9038654043da056e9fff05c58f8a2202d0042298231dbf868293b2f33c\npick: 5",
+      "signature": "0x90b493020ddc39bb0791b3b0d5f24e030b4b4f55a65cbc622d763ca66a5c61a51ebffb8376d905cc27dd4c1ecb40ecbe2d7a5481ddf59065b5b12bcc9d8d2a861c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 14,
+      "pick": 19,
+      "remaining": 19,
+      "entry": {
+        "id": 25,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 19\nprev: c6621873c360976d654f3fef18311a81f4bd43c9a334fbe4272a2b01ff506a59\ndraw: 14\nrandom: 2dc7e16e64c310bd230c82e88ef465f6433ed75d4cc45f34360f8b60ccec19bf\npick: 19",
+      "signature": "0x1d1f12fc7c8d2d12e4ad218965b84683eab39bcd1cefb577088c882a869ab822634fada118712f521619dcb54d551a5ab282312aa5e875b25a7551420afb6da01b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 15,
+      "pick": 5,
+      "remaining": 19,
+      "entry": {
+        "id": 7,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 19\nprev: ee474207273161a76680965ac0cb06cb27b7baf6b8eb2848dea910ddd420cfbc\ndraw: 15\nrandom: 54d97d7ca83c66063c5316456a5ac9c2d7dc0f3cfed1661ed07159283e7f9392\npick: 5",
+      "signature": "0x18d2d56af0dc22cce3732ddb60ac216cfe358d9d4f61c4ac580eef4b519fc73f10bdd11eaea38c3701be9807bdabeee109457f4444e7096d2707ccc0795342811c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 16,
+      "pick": 2,
+      "remaining": 18,
+      "entry": {
+        "id": 2,
+        "name": "Hoodie"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 18\nprev: 4b6daa1e074e355a0f623d49bc48f9c33f6a9f4a9352680b554bccb345c94398\ndraw: 16\nrandom: 8eaa08e45d469335e080e95fbe81b31b81a3589f2b98b0f11b3ef208060378cd\npick: 2",
+      "signature": "0x95eafc3c7b7b7e6c5b2760279653fc715d8571112a12e7d96f6461199d4ae32256403c3b0f6b0c05380c661fd780a21c29acf4961f8c89c32fe7c7354f906eb41b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 17,
+      "pick": 4,
+      "remaining": 17,
+      "entry": {
+        "id": 8,
+        "name": "Sticker"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 17\nprev: 1dfb4ddcf453d4226bd0875ee1c9fed3a59769434da0c5650524a2662c5cf019\ndraw: 17\nrandom: 5aa1645adc9783fc465f9e42c4073b28fcc06fb3e647108717b40604d7a33917\npick: 4",
+      "signature": "0xafe859cacc7a934fee227c05152d8e9b217042628942d7181b1d08a30f1007695fb6ea5f3e36e32fd5570a9f49c2ea9a0cf26ee28427e6111f268480bdaf42581b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 18,
+      "pick": 7,
+      "remaining": 16,
+      "entry": {
+        "id": 16,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 16\nprev: 7283431359900300dd221523f16ba4ef3ac36341f4a7a8c6df9dd77dd43f2c94\ndraw: 18\nrandom: d50244d69985d2f36c0fcf04ca125d3c76bf9d12987c854d166af11f5b6fd316\npick: 7",
+      "signature": "0xbc1d274f0dffbdc3ee866a55711df3b34878079b162a7832e23c47ad0e3286cc3ac6baf354ffe71a76aba37c18b9e6a9b54b77b11c293d9eaf615342ad170a951c",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 19,
+      "pick": 10,
+      "remaining": 16,
+      "entry": {
+        "id": 19,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 16\nprev: 64ec627bcc45dbe664df8a6d046e40bad0d1d31f37d324a02499c4166a99c33c\ndraw: 19\nrandom: 8727e06c220cec8c1d1ef73db17972f911cd38a9e738bbcdd7a8ce792dab77d9\npick: 10",
+      "signature": "0x9c7dfceeb843f00a9d6968f9524396972230c4d70e79c8c4bac42cb26d2bc3bb6f1a475c4b19f0fd548390b9ad6c00594812b1802d10f749937904904097efc31b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 20,
+      "pick": 13,
+      "remaining": 16,
+      "entry": {
+        "id": 22,
+        "name": "Blank"
+      },
+      "message": "Dabao Raffle Box v1\nmode: prize-bag\nraffle: Dabao Event\nlist-sha256: d95f695bfa4b7c8d4cfe0fa7b9fdc6dac3046944dc191db5dc5bf7977c0970eb\ntotal: 25\nremaining: 16\nprev: 4b9787b6fef6794669789989b3a56218cb53a45acc6064608462a7e1afbe8c4e\ndraw: 20\nrandom: aa5287891038ed7307f0d2d172f98a0ff811ab9c96ad1fa346ba66db483eeadc\npick: 13",
+      "signature": "0x174277ff178797efeaf2dab6d182d4517adb786ba3679af88ac3a4586edfb625239e85bb8c1510fcc70e6c02a29da0f901643ccd95445927585a68e32049d84f1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    }
+  ]
+}
