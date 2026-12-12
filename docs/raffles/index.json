@@ -1,0 +1,20 @@
+{
+  "raffles": [
+    {
+      "slug": "test-bag",
+      "raffle": "Test Bag",
+      "mode": "prize-bag",
+      "entries": 6,
+      "draws": 1,
+      "closed_at": null
+    },
+    {
+      "slug": "test-winners",
+      "raffle": "Test Winners",
+      "mode": "winners",
+      "entries": 10,
+      "draws": 3,
+      "closed_at": null
+    }
+  ]
+}

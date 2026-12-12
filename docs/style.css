@@ -1,0 +1,200 @@
+/* Dabao Raffle Box: dark, mobile-first, big type. */
+:root {
+  --bg: #0d0f14;
+  --panel: #161a22;
+  --panel-2: #1e2430;
+  --line: #2a3140;
+  --text: #eef1f6;
+  --muted: #9aa4b5;
+  --accent: #ffcc4d;
+  --ok: #3ddc84;
+  --bad: #ff5c5c;
+  --radius: 16px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+
+h1 { font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.1; margin: 0.2em 0 0.3em; }
+h2 { font-size: clamp(1.4rem, 5vw, 1.9rem); margin: 1.8em 0 0.5em; }
+h3 { font-size: 1.15rem; margin: 1.2em 0 0.3em; }
+p, li { color: var(--text); }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+
+code, pre, .mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+.mono, code { overflow-wrap: anywhere; }
+pre {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin: 14px 0;
+}
+
+.top-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.top-nav a { text-decoration: none; font-weight: 600; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #1b1400;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.15rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+button:disabled { opacity: 0.5; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+
+/* verdict banner */
+.verdict {
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  font-weight: 700;
+  font-size: 1.15rem;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+.verdict.ok { border-color: var(--ok); color: var(--ok); }
+.verdict.bad { border-color: var(--bad); color: var(--bad); }
+
+/* the big reveal */
+.stage {
+  text-align: center;
+  padding: 28px 16px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top, #2a2310 0%, var(--panel) 70%);
+  border: 1px solid var(--line);
+  margin: 18px 0;
+}
+.stage .label { color: var(--muted); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.9rem; }
+.stage .big {
+  font-size: clamp(2.4rem, 12vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.stage .emoji { font-size: clamp(3rem, 16vw, 5rem); line-height: 1; }
+.rolling { color: var(--muted); filter: blur(0.5px); }
+.landed { animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); color: var(--accent); }
+@keyframes land { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* blank: a friendly wobble and a few floating bubbles */
+.blank .emoji { display: inline-block; animation: wobble 1.2s ease-in-out 2; }
+.blank .big { color: var(--muted); }
+@keyframes wobble {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); }
+}
+.bubbles { position: relative; height: 0; }
+.bubbles span {
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  opacity: 0;
+  animation: float 2.2s ease-out forwards;
+}
+@keyframes float {
+  0% { transform: translateY(0) scale(0.6); opacity: 0.8; }
+  100% { transform: translateY(-140px) scale(1.2); opacity: 0; }
+}
+
+/* winners list */
+.winners { list-style: none; padding: 0; margin: 0; }
+.winners li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin: 10px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: clamp(1.3rem, 6vw, 1.8rem);
+  font-weight: 700;
+}
+.winners .n { color: var(--muted); font-size: 1rem; min-width: 2.2em; }
+.winners .name { flex: 1; overflow-wrap: anywhere; }
+.winners .hidden { color: var(--muted); letter-spacing: 0.2em; }
+
+/* the prize bag */
+.bag { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.bag li {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.bag li.gone { text-decoration: line-through; color: var(--muted); opacity: 0.55; }
+.bag li.blank { font-style: italic; }
+
+/* per-draw checks */
+.draw-card h3 { margin-top: 0; overflow-wrap: anywhere; }
+.checks { list-style: none; padding: 0; margin: 8px 0; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; }
+.mark { flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.mark.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.mark.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+
+.hero-emoji { font-size: 3.5rem; line-height: 1; }
+.raffle-list { list-style: none; padding: 0; }
+.raffle-list a { display: block; text-decoration: none; color: inherit; }
+.raffle-list .card:hover { border-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

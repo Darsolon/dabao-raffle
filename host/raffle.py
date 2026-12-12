@@ -39,6 +39,7 @@ import struct
 import sys
 import unicodedata
 import webbrowser
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -397,14 +398,39 @@ def cmd_close(a: argparse.Namespace) -> None:
         data = canonical_bytes(doc)
         (d / "entries.json").write_bytes(data)  # from now on, the file IS the canonical bytes
         digest = sha256_hex(data)
-        chain["list_sha256"] = digest
+        closed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        chain = {"raffle": chain["raffle"], "list_sha256": digest, "closed_at": closed_at, "draws": chain["draws"]}
         write_pretty(d / "draws.json", chain)
+        update_index()
         print(f"closed {a.slug}: {len(doc['entries'])} entries")
     print(f"\nlist SHA-256: {digest}\n")
     print(f"list URL: {list_url(a.slug)}")
     show_qr(list_url(a.slug))
     print("Now publish the list BEFORE drawing:")
-    print(f'  git add docs/raffles/{a.slug} && git commit -m "Close {a.slug}" && git push')
+    print(f'  git add docs/raffles && git commit -m "Close {a.slug}" && git push')
+
+
+def update_index() -> None:
+    """docs/raffles/index.json: the closed raffles, newest first, for the site's front page
+    (a static site can't list folders by itself)."""
+    raffles = []
+    for chain_path in sorted(RAFFLES.glob("*/draws.json")):
+        chain = load_json(chain_path)
+        if not chain.get("list_sha256"):
+            continue  # not closed yet: not public
+        doc = load_json(chain_path.parent / "entries.json")
+        raffles.append(
+            {
+                "slug": chain_path.parent.name,
+                "raffle": chain["raffle"],
+                "mode": doc["mode"],
+                "entries": len(doc["entries"]),
+                "draws": len(chain["draws"]),
+                "closed_at": chain.get("closed_at"),
+            }
+        )
+    raffles.sort(key=lambda r: r["closed_at"] or "", reverse=True)
+    write_pretty(RAFFLES / "index.json", {"raffles": raffles})
 
 
 # ------------------------------------------------------------------------------------------- checking a draw
@@ -544,13 +570,16 @@ def cmd_draw(a: argparse.Namespace) -> None:
         raise RaffleError(f"--count must be 1 to {left} (entries left)")
 
     box = open_box(a.emu)
-    for _ in range(a.count):
-        record = draw_once(box, a.slug, chain, doc, box_address)
-        show_result(doc["mode"], record)
+    try:
+        for _ in range(a.count):
+            record = draw_once(box, a.slug, chain, doc, box_address)
+            show_result(doc["mode"], record)
+    finally:
+        update_index()  # even if a later draw fails, list the ones that were saved
     if doc["mode"] == "prize-bag" and not entries_left(doc["entries"], chain["draws"]):
         print("The bag is now empty.")
     print(f"saved in {(d / 'draws.json').relative_to(REPO)}; push it so others can verify:")
-    print(f'  git add docs/raffles/{a.slug} && git commit -m "Draws for {a.slug}" && git push')
+    print(f'  git add docs/raffles && git commit -m "Draws for {a.slug}" && git push')
     print(f"\nverify: {verify_url(a.slug)}")
     show_qr(verify_url(a.slug))
     webbrowser.open(verify_url(a.slug))

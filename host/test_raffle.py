@@ -114,3 +114,5 @@ def test_import_close_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     data = (d / "entries.json").read_bytes()
     assert json.loads((d / "draws.json").read_text())["list_sha256"] == hashlib.sha256(data).hexdigest()
     assert raffle.main(["import", str(form), "--raffle", "Test Night"]) == 1  # closed: can't change
+    index = json.loads((tmp_path / "docs" / "raffles" / "index.json").read_text())["raffles"]
+    assert [(r["slug"], r["entries"], r["draws"]) for r in index] == [("test-night", 2, 0)]
