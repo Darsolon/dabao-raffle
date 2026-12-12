@@ -37,6 +37,18 @@
       "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Winners\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 8\nprev: 0e68c73ddcdf2b644a0443413d6573a5477991f6bff90da0c982ceee7183a2c9\ndraw: 3\nrandom: 7d02b4c85cf7a583d67407040c150eb70e1f997b783ef66cdbb296a416b0bfaf\npick: 8",
       "signature": "0x1937f078bdcf4ddac94d92d0c0d6d27bd955590aec447bdf76c22b08bf63cad35b0ce43220e429ba1ed5a715703fab5160bd721f64dc45e0053f77db9de34eb91b",
       "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 5,
+      "pick": 1,
+      "remaining": 7,
+      "entry": {
+        "id": 1,
+        "name": "Anna"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Winners\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 7\nprev: cd2b9c057d41ca8e59b9c662a8dababe2105e19e738bcb4f7d16e3f7a6c55a9a\ndraw: 5\nrandom: 4e5b273016d9c9542a225e4351b3af7754c4f5b8c453e8d523be173d025bf653\npick: 1",
+      "signature": "0xf3b5d9f30d366b3faf32bb788c59a2bd157869fad2a9a6d0dadd28c91dc0e4167d857eb2b7dacf8ef229b003baf177a6c417d22019d8c37572789e4d96e1fb3f1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
     }
   ]
 }
