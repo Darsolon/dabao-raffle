@@ -5,7 +5,7 @@
 //!   reports, plain chunking, see `protocol::to_reports`);
 //! * emulator: a TCP socket carrying the raw frames, on 127.0.0.1 port
 //!   `RAFFLE_BOX_PORT` (default 7600).
-use crate::protocol::{self, ErrorCode, Request, TYPE_CUSTOM, TYPE_DRAW};
+use crate::protocol::{self, ErrorCode, Request, TYPE_CUSTOM, TYPE_DRAW, TYPE_SHOW};
 
 /// Answers a request that `handle` doesn't answer itself (`ty`, message);
 /// returns the reply frame.
@@ -24,7 +24,7 @@ pub fn handle(body: &[u8], app: &mut impl Handler) -> Vec<u8> {
         Err(e) => return error_frame(e, "empty message"),
     };
     match ty {
-        TYPE_DRAW => app.request(ty, message),
+        TYPE_DRAW | TYPE_SHOW => app.request(ty, message),
         TYPE_CUSTOM => match protocol::decode_request(message) {
             Ok(Request::GetVersion) => {
                 protocol::encode_frame(TYPE_CUSTOM, &protocol::version_response(crate::VERSION))

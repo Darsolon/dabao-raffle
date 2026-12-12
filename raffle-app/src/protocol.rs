@@ -1,6 +1,7 @@
 //! Wire protocol: `length (u32 BE) || type (u8) || message`, the custom
-//! CBOR messages (type 0x02) and the raffle draw (type 0x03) described in
-//! `protocol.cddl`.
+//! CBOR messages (type 0x02), the raffle draw (type 0x03) and the LEDs (type
+//! 0x04) described in `protocol.cddl`.
+use crate::leds::{Color, Show};
 use crate::raffle::{self, Draw, Mode};
 use ciborium::value::{Integer, Value};
 use signer_core::DerivationPath;
@@ -9,6 +10,8 @@ use signer_core::DerivationPath;
 pub const TYPE_CUSTOM: u8 = 0x02;
 /// Raffle draw: text-keyed CBOR request and reply (`protocol.cddl`).
 pub const TYPE_DRAW: u8 = 0x03;
+/// Result LEDs: text-keyed CBOR request, empty reply (`protocol.cddl`).
+pub const TYPE_SHOW: u8 = 0x04;
 /// Largest `type || message` accepted.
 pub const MAX_LEN: usize = 65536;
 /// Deepest derivation path accepted.
@@ -152,6 +155,22 @@ pub fn decode_draw(message: &[u8]) -> Result<Draw, ErrorCode> {
     Ok(Draw { mode, raffle, list_sha256, total: total as u32, remaining: remaining as u32, prev })
 }
 
+/// Decode and validate a SHOW request: exactly `color` and `ms`, each once.
+pub fn decode_show(message: &[u8]) -> Result<Show, ErrorCode> {
+    let bad = ErrorCode::InvalidRequest;
+    let value: Value = ciborium::from_reader(message).map_err(|_| bad)?;
+    let Value::Map(map) = value else { return Err(bad) };
+    if map.len() != 2 {
+        return Err(bad);
+    }
+    let color = match field(&map, "color") {
+        Some(Value::Text(t)) => Color::parse(t).ok_or(bad)?,
+        _ => return Err(bad),
+    };
+    let ms = field(&map, "ms").and_then(as_u64).and_then(|ms| u32::try_from(ms).ok()).ok_or(bad)?;
+    Ok(Show { color, ms })
+}
+
 fn encode(entries: Vec<(Value, Value)>) -> Vec<u8> {
     let mut out = Vec::new();
     ciborium::into_writer(&Value::Map(entries), &mut out).expect("CBOR into a Vec cannot fail");
@@ -178,6 +197,11 @@ pub fn draw_response(message: &str, signature: &[u8; 65], address: &str) -> Vec<
         (Value::Text("signature".into()), Value::Bytes(signature.to_vec())),
         (Value::Text("address".into()), Value::Text(address.into())),
     ])
+}
+
+/// SHOW reply: an empty map.
+pub fn show_response() -> Vec<u8> {
+    encode(vec![])
 }
 
 pub fn error_response(code: ErrorCode, message: &str) -> Vec<u8> {
@@ -389,6 +413,33 @@ mod tests {
         ];
         for (i, r) in bad.iter().enumerate() {
             assert_eq!(decode_draw(r), Err(ErrorCode::InvalidRequest), "case {i}");
+        }
+    }
+
+    #[test]
+    fn decodes_shows() {
+        let show = |entries: &[(&str, Value)]| {
+            decode_show(&encode(entries.iter().map(|(k, v)| (Value::Text((*k).into()), v.clone())).collect()))
+        };
+        let text = |t: &str| Value::Text(t.into());
+        for (name, color) in [("green", Color::Green), ("red", Color::Red), ("off", Color::Off)] {
+            assert_eq!(show(&[("color", text(name)), ("ms", int(3000))]), Ok(Show { color, ms: 3000 }));
+        }
+        let bad = [
+            show(&[]),
+            show(&[("color", text("green"))]),
+            show(&[("ms", int(1))]),
+            show(&[("color", text("blue")), ("ms", int(1))]),
+            show(&[("color", int(1)), ("ms", int(1))]),
+            show(&[("color", text("red")), ("ms", Value::Integer((-1).into()))]),
+            show(&[("color", text("red")), ("ms", int(1 << 32))]),
+            show(&[("color", text("red")), ("ms", text("1"))]),
+            show(&[("color", text("red")), ("ms", int(1)), ("extra", int(1))]),
+            show(&[("color", text("red")), ("color", text("red"))]),
+            decode_show(&[0xff]),
+        ];
+        for (i, r) in bad.iter().enumerate() {
+            assert_eq!(*r, Err(ErrorCode::InvalidRequest), "case {i}");
         }
     }
 

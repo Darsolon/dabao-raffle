@@ -11,7 +11,7 @@ The host talks to it over a single vendor-defined USB HID interface (xous-core's
 
 * **It signs nothing but its own draws.** The burner's ERC-4527 path (transactions, EIP-712, arbitrary
   EIP-191 messages) is removed; message type `0x01` is answered with `unsupported`. Only get-version,
-  get-address and DRAW remain.
+  get-address, DRAW and SHOW remain.
 * **DRAW** (type `0x03`): the host sends the raffle's mode (`winners` or `prize-bag`), name, the SHA-256 of
   the participant list, `total`, `remaining` and the SHA-256 of the previous draw's message (or null). The
   box takes 32 bytes from the TRNG (domain `raffle/v1`), increments its draw counter and stores it, then
@@ -33,6 +33,10 @@ The host talks to it over a single vendor-defined USB HID interface (xous-core's
 
   The lines are separated by LF, with no trailing newline. Hex is lowercase, without `0x`. The reply holds
   the message, the 65-byte `r || s || v` signature and the address.
+* **SHOW** (type `0x04`): `{"color": "green" | "red" | "off", "ms": uint}` lights a result LED for `ms`
+  milliseconds: green on PB4, red on PB5, active high (pin, series resistor, LED, GND; 8 mA drive
+  strength). It is answered at once, a newer SHOW replaces the one still showing, and it signs nothing and
+  uses no draw number. The emulator writes a log line instead.
 * **Draw numbers never repeat.** The counter is stored before anything is signed, in keystore application
   slot 134 (a magic, the u64 and a SHA-256 check). A request that fails validation consumes no number; a
   failure after the counter is stored leaves a gap. A damaged counter slot makes every draw fail rather than
@@ -70,6 +74,7 @@ tools/raffle_client.py draw --raffle "TBC Sponsor Night" --list participants.txt
     --out draw1.txt --expect <the address logged at boot>
 tools/raffle_client.py draw --raffle "TBC Sponsor Night" --list participants.txt --total 42 --remaining 41 \
     --prev draw1.txt --out draw2.txt --expect <address>
+tools/raffle_client.py show green --ms 3000
 
 # device image: the app path must come before the flags
 cargo xtask dabao ../dabao-raffle/raffle-app/target/riscv32imac-unknown-xous-elf/release/raffle-box \
@@ -87,7 +92,7 @@ PID 0x6197. `RAFFLE_BOX_PORT` changes the emulator's TCP port (default 7600).
 
 So far the raffle box has only run in the emulator. The checks to run on a real board are in xous-core's
 [apps-dabao/HARDWARE-TESTS.md](../../xous-core/apps-dabao/HARDWARE-TESTS.md); in addition, check that the
-draw counter survives a power cycle.
+draw counter survives a power cycle, and that `show green` and `show red` light the LEDs on PB4 and PB5.
 
 ## Layout
 
@@ -95,6 +100,7 @@ draw counter survives a power cycle.
 |---|---|
 | `src/main.rs` | seed and draw-counter storage (keystore slots or host files), request handling, signing |
 | `src/raffle.rs` | the draw: pick computation and signed text format (unit tested) |
+| `src/leds.rs` | the result LEDs: GPIO (device) or log lines (emulator) |
 | `src/protocol.rs` | framing, CBOR requests and replies, HID chunking (unit tested) |
 | `src/transport.rs` | HID (device) and TCP (emulator) transports; answers get-version |
 | `protocol.cddl` | protocol definition |

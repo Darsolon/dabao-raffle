@@ -3,21 +3,23 @@
 //!
 //! The host talks to it over USB HID (a single vendor-defined interface) or,
 //! in the emulator, a TCP socket; see `protocol.cddl`. It answers get-version,
-//! get-address and DRAW. It does not sign anything else: the only text it
+//! get-address, DRAW and SHOW (two LEDs). It does not sign anything else: the only text it
 //! signs is a draw it composed itself (`raffle::message`).
 //!
 //! A random seed is created on the first boot from the chip TRNG and kept in
 //! the keystore's application slots; it is never shown. The draw counter is
 //! kept in the next slot, so draw numbers never repeat, even across reboots.
+mod leds;
 #[allow(dead_code)] // error codes and helpers the raffle box doesn't use
 mod protocol;
 mod raffle;
 mod transport;
 
-use protocol::{ErrorCode, Request, TYPE_CUSTOM, TYPE_DRAW};
+use protocol::{ErrorCode, Request, TYPE_CUSTOM, TYPE_DRAW, TYPE_SHOW};
 use sha2::{Digest, Sha256};
 use signer_core::{DerivationPath, MessageKind, PersonalMessage, SignRequest};
 use signer_signing::{PublicNode, SigningKey};
+use std::sync::mpsc;
 use zeroize::Zeroizing;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -309,11 +311,12 @@ fn error(code: ErrorCode, msg: &str) -> Vec<u8> {
     protocol::encode_frame(TYPE_CUSTOM, &protocol::error_response(code, msg))
 }
 
-/// The app: the seed, and where the draw counter is stored.
+/// The app: the seed, where the draw counter is stored, and the LED thread.
 struct RaffleBox<S: Slots> {
     seed: Zeroizing<[u8; 64]>,
     counter: S,
     counter_index: usize,
+    leds: mpsc::Sender<leds::Show>,
 }
 
 impl<S: Slots> RaffleBox<S> {
@@ -357,6 +360,14 @@ impl<S: Slots> RaffleBox<S> {
         log::info!("draw {draw} ({:?}, {}): pick {pick} of {}", req.raffle, req.mode.as_str(), req.remaining);
         Ok(protocol::encode_frame(TYPE_DRAW, &protocol::draw_response(&text, &signature, &address)))
     }
+
+    /// SHOW: hand the request to the LED thread. Signs nothing.
+    fn show(&self, message: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
+        let show = protocol::decode_show(message).map_err(|e| error(e, "bad show request"))?;
+        log::info!("show {:?} for {} ms", show.color, show.ms);
+        self.leds.send(show).map_err(|_| error(ErrorCode::Internal, "the LED thread is gone"))?;
+        Ok(protocol::encode_frame(TYPE_SHOW, &protocol::show_response()))
+    }
 }
 
 impl<S: Slots> transport::Handler for RaffleBox<S> {
@@ -364,6 +375,7 @@ impl<S: Slots> transport::Handler for RaffleBox<S> {
         let r = match ty {
             TYPE_CUSTOM => self.get_address(message),
             TYPE_DRAW => self.draw(message),
+            TYPE_SHOW => self.show(message),
             _ => Err(error(ErrorCode::Unsupported, "")),
         };
         r.unwrap_or_else(|e| e)
@@ -391,7 +403,9 @@ fn main() -> ! {
         Ok(n) => log::info!("draws so far: {n}"),
         Err(e) => log::error!("{e}: draws will be refused"),
     }
-    let app = RaffleBox { seed, counter, counter_index };
+    let (leds, requests) = mpsc::channel();
+    std::thread::spawn(move || leds::run(requests, leds::pins()));
+    let app = RaffleBox { seed, counter, counter_index, leds };
     if let Ok(node) = app.node(&draw_path()) {
         log::info!("raffle box address m/44'/60'/0'/0/0: {}", node.address().to_checksum(None));
     }
@@ -468,7 +482,8 @@ mod tests {
 
     fn raffle_box() -> RaffleBox<Mem> {
         let seed = signer_signing::seed_from_entropy(&[7; 32], "").unwrap();
-        RaffleBox { seed: Zeroizing::new(seed), counter: Mem::default(), counter_index: 2 }
+        let leds = mpsc::channel().0; // no LED thread
+        RaffleBox { seed: Zeroizing::new(seed), counter: Mem::default(), counter_index: 2, leds }
     }
 
     fn sample() -> raffle::Draw {
@@ -513,6 +528,21 @@ mod tests {
 
         let (text, ..) = reply_fields(&app.draw_with(&sample(), &random).unwrap());
         assert!(text.contains("\ndraw: 2\n"));
+    }
+
+    #[test]
+    fn show_only_drives_the_leds() {
+        let (leds, shown) = mpsc::channel();
+        let mut app = RaffleBox { leds, ..raffle_box() };
+        let request = b"\xa2\x65color\x65green\x62ms\x19\x0b\xb8"; // {"color": "green", "ms": 3000}
+        let reply = transport::handle(&[&[TYPE_SHOW], &request[..]].concat(), &mut app);
+        assert_eq!(reply, protocol::encode_frame(TYPE_SHOW, &[0xa0]), "an empty map: nothing signed");
+        assert_eq!(shown.try_recv(), Ok(leds::Show { color: leds::Color::Green, ms: 3000 }));
+        assert_eq!(app.counter.0, [[0; 32]; 3], "no draw number used");
+
+        let reply = app.request(TYPE_SHOW, &[0xa0]);
+        assert_eq!(reply[4], TYPE_CUSTOM, "an error");
+        assert!(shown.try_recv().is_err());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-; dabao raffle box: custom CBOR protocol (message types 0x02 and 0x03).
+; dabao raffle box: custom CBOR protocol (message types 0x02 to 0x04).
 ;
 ; Transport envelope (both directions, all transports):
 ;   length (4 bytes, big-endian) || type (1 byte) || message
@@ -8,6 +8,9 @@
 ; type 0x02: get-address and get-version, below (integer keys).
 ; type 0x03: draw-request, below (text keys). Reply on success:
 ;            draw-response in a type 0x03 envelope; any failure is an
+;            error-response in a type 0x02 envelope.
+; type 0x04: show-request, below (text keys). Reply on success:
+;            show-response in a type 0x04 envelope; any failure is an
 ;            error-response in a type 0x02 envelope.
 ; Over USB HID the envelope is cut into 64-byte reports, the last one padded
 ; with zeros; one request at a time.
@@ -99,6 +102,17 @@ draw-response = {
 ;   draw: <draw counter>
 ;   random: <64 hex>
 ;   pick: <pick>
+
+; type 0x04: light a result LED, green (PB4) or red (PB5). Exactly these two
+; keys, each once. It only drives the LEDs: nothing is signed and no draw
+; number is used. Answered at once; the LED goes off after `ms` milliseconds,
+; or earlier if another show-request replaces this one.
+show-request = {
+  "color": "green" / "red" / "off",
+  "ms": uint .size 4,             ; ignored for "off", but must be there
+}
+
+show-response = {}
 
 ; from ERC-4527 (crypto-keypath, CDDL for key path); index ranges and
 ; wildcards are rejected by this application
