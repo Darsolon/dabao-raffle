@@ -35,6 +35,7 @@ import argparse
 import base64
 import csv
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -65,6 +66,7 @@ TIMEOUT_S = 10  # how long to wait for the box to answer
 
 TYPE_CUSTOM = 0x02  # get-address, get-version and all error replies
 TYPE_DRAW = 0x03  # DRAW request and reply
+TYPE_SHOW = 0x04  # SHOW request and reply: the result LEDs
 SIGNING_PATH = "m/44'/60'/0'/0/0"  # the key the box signs draws with
 MAX_TOTAL = 100_000  # the box accepts 1..100000 entries
 MAX_RAFFLE_LEN = 64  # characters
@@ -184,6 +186,9 @@ class TcpBox:
         n = struct.unpack(">I", self._read(4))[0]
         return self._read(n)
 
+    def close(self) -> None:
+        self.s.close()
+
     def _read(self, n: int) -> bytes:
         out = b""
         while len(out) < n:
@@ -217,6 +222,9 @@ class HidBox:
             buf += self._read()
         return buf[4 : 4 + n]
 
+    def close(self) -> None:
+        self.d.close()
+
     def _read(self) -> bytes:
         r = bytes(self.d.read(64, TIMEOUT_S * 1000))
         if not r:
@@ -236,6 +244,11 @@ def call(box: TcpBox | HidBox, ty: int, request: dict) -> tuple[int, dict]:
         code = reply.get(1)
         raise RaffleError(f"the box refused: error {code} ({ERRORS.get(code, '?')}) {reply.get(6, '')}".rstrip())
     return body[0], reply
+
+
+def show(box: TcpBox | HidBox, color: str, ms: int) -> None:
+    """Light the box's "green" or "red" LED for `ms` milliseconds ("off": both off). Signs nothing."""
+    call(box, TYPE_SHOW, {"color": color, "ms": ms})
 
 
 def keypath(path: str) -> Tag:
@@ -263,7 +276,10 @@ def load_json(path: Path) -> Any:
 def write_pretty(path: Path, data: Any) -> None:
     """Human-readable JSON (for files nobody hashes)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # write a temporary file, then swap it in: a crash halfway can't leave a broken draws.json
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def canonical_bytes(data: Any) -> bytes:
@@ -317,14 +333,32 @@ def pick_column(headers: list[str], wanted: str | None) -> str:
     raise RaffleError(f"which column has the names? use --column; columns: {', '.join(headers)}")
 
 
-def read_form_names(csv_path: Path, column: str | None) -> list[str]:
-    # utf-8-sig: also reads files saved by Excel, which start with an invisible byte-order mark
-    with csv_path.open(newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        col = pick_column(reader.fieldnames or [], column)
-        names = [clean_entry(row.get(col) or "") for row in reader]
-    print(f"names from column {col!r}")
+def read_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+    """A form export as (column names, rows). Handles what Excel does to CSV files: an invisible
+    byte-order mark at the start (utf-8-sig), the old Windows encoding, and ; instead of commas."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    first_line = text.split("\n", 1)[0]
+    delimiter = max(",;\t", key=first_line.count)
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+    try:
+        return list(reader.fieldnames or []), list(reader)
+    except csv.Error as e:
+        raise RaffleError(f"can't read this CSV file: {e}")
+
+
+def column_names(rows: list[dict[str, str]], column: str) -> list[str]:
+    names = [clean_entry(row.get(column) or "") for row in rows]
     return [n for n in names if n]  # skip empty answers
+
+
+def read_form_names(csv_path: Path, column: str | None) -> list[str]:
+    headers, rows = read_csv(csv_path.read_bytes())
+    col = pick_column(headers, column)
+    print(f"names from column {col!r}")
+    return column_names(rows, col)
 
 
 def read_prizes(txt_path: Path, blanks: int) -> list[str]:
@@ -383,10 +417,13 @@ def list_url(slug: str) -> str:
     return f"{SITE}/raffles/{slug}/entries.json"
 
 
-def draw_url(slug: str, record: dict) -> str:
+def draw_url(slug: str, record: dict, bag: dict | None = None) -> str:
     """verify.html#SLUG/N/DATA, N being the draw number. DATA is the signed draw as base64url: base64
-    with - and _ instead of + and /, and without the = padding, so it is safe inside a link."""
+    with - and _ instead of + and /, and without the = padding, so it is safe inside a link.
+    `bag` (dashboard prize bags) goes along, so the list can be checked before it is published."""
     draw = {"message": record["message"], "signature": record["signature"]}
+    if bag is not None:
+        draw["bag"] = bag
     data = json.dumps(draw, ensure_ascii=False, separators=(",", ":")).encode()
     return f"{SITE}/verify.html#{slug}/{record['draw']}/{base64.urlsafe_b64encode(data).decode().rstrip('=')}"
 
@@ -418,6 +455,14 @@ def cmd_close(a: argparse.Namespace) -> None:
     print(f'  git add docs/raffles && git commit -m "Close {a.slug}" && git push')
 
 
+def list_info(doc: dict) -> tuple[str, int]:
+    """(mode, number of entries) of an entries.json. The dashboard's prize bags are written as
+    {"blanks", "prizes": [{"amount", "name"}]}; every other list has a "mode" and "entries"."""
+    if "prizes" in doc:
+        return "prize-bag", sum(p["amount"] for p in doc["prizes"]) + doc["blanks"]
+    return doc["mode"], len(doc["entries"])
+
+
 def update_index() -> None:
     """docs/raffles/index.json: the closed raffles, newest first, for the site's front page
     (a static site can't list folders by itself)."""
@@ -426,13 +471,13 @@ def update_index() -> None:
         chain = load_json(chain_path)
         if not chain.get("list_sha256"):
             continue  # not closed yet: not public
-        doc = load_json(chain_path.parent / "entries.json")
+        mode, entries = list_info(load_json(chain_path.parent / "entries.json"))
         raffles.append(
             {
                 "slug": chain_path.parent.name,
                 "raffle": chain["raffle"],
-                "mode": doc["mode"],
-                "entries": len(doc["entries"]),
+                "mode": mode,
+                "entries": entries,
                 "draws": len(chain["draws"]),
                 "closed_at": chain.get("closed_at"),
             }
@@ -508,17 +553,15 @@ def entries_left(entries: list[dict], draws: list[dict]) -> list[dict]:
     return [e for e in entries if e["id"] not in taken]
 
 
-def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_address: str) -> dict:
-    """One DRAW: ask the box, check the reply, add it to the chain (and save it at once)."""
-    entries, draws = doc["entries"], chain["draws"]
-    left = entries_left(entries, draws)
-    total, remaining = len(entries), len(entries) - len(draws)
-    assert remaining == len(left), "draws.json picks an entry twice"
+def request_draw(box: TcpBox | HidBox, mode: str, chain: dict, total: int, left: list[dict], box_address: str) -> dict:
+    """Ask the box for one DRAW out of `left` (the entries still in the raffle), check the reply, and
+    return the record for draws.json. Doesn't save it."""
+    draws, remaining = chain["draws"], len(left)
     # prev chains each draw to the one before: the SHA-256 of its signed text, so no draw can be
     # dropped or swapped without breaking the chain.
     prev = sha256_hex(draws[-1]["message"].encode()) if draws else None
     request = {
-        "mode": doc["mode"],
+        "mode": mode,
         "raffle": chain["raffle"],
         "list_sha256": bytes.fromhex(chain["list_sha256"]),
         "total": total,
@@ -529,7 +572,7 @@ def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_addre
     if ty != TYPE_DRAW:
         raise VerifyError(f"unexpected reply type {ty:#04x}")
     expected = {
-        "mode": doc["mode"],
+        "mode": mode,
         "raffle": chain["raffle"],
         "list-sha256": chain["list_sha256"],
         "total": str(total),
@@ -543,7 +586,7 @@ def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_addre
         print("rejected reply from the box (not saved):", reply, file=sys.stderr)
         raise
     pick = int(fields["pick"])
-    record = {
+    return {
         "draw": int(fields["draw"]),
         "pick": pick,
         "remaining": remaining,
@@ -552,6 +595,14 @@ def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_addre
         "signature": "0x" + reply["signature"].hex(),
         "address": reply["address"],
     }
+
+
+def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_address: str) -> dict:
+    """One DRAW, added to the chain and saved at once."""
+    entries, draws = doc["entries"], chain["draws"]
+    left = entries_left(entries, draws)
+    assert len(left) == len(entries) - len(draws), "draws.json picks an entry twice"
+    record = request_draw(box, doc["mode"], chain, len(entries), left, box_address)
     draws.append(record)
     write_pretty(raffle_dir(slug) / "draws.json", chain)  # save after every draw
     return record
@@ -566,6 +617,8 @@ def cmd_draw(a: argparse.Namespace) -> None:
     if sha256_hex((d / "entries.json").read_bytes()) != chain["list_sha256"]:
         raise RaffleError("entries.json changed after close! restore it with git (git checkout -- docs/)")
     doc = load_json(d / "entries.json")
+    if "prizes" in doc:
+        raise RaffleError("this prize bag was made in the dashboard; pull from it there")
     box_address = load_json(BOX_JSON)["address"]
 
     left = len(entries_left(doc["entries"], chain["draws"]))
@@ -596,13 +649,18 @@ def cmd_draw(a: argparse.Namespace) -> None:
 
 
 # ------------------------------------------------------------------------------------------- address
-def cmd_address(a: argparse.Namespace) -> None:
-    box = open_box(a.emu)
+def get_address(box: TcpBox | HidBox) -> tuple[str, bytes]:
+    """The box's signing address and public key."""
     _, reply = call(box, TYPE_CUSTOM, {1: 1, 2: keypath(SIGNING_PATH)})  # command 1: get-address
     public_key, address = reply[2], reply[3]
     # don't take the address on trust: it must be the one of the public key next to it
     if ethlib.checksum(ethlib.keccak256(public_key[1:])[12:]) != address:
         raise VerifyError("the box's address doesn't match its public key")
+    return address, public_key
+
+
+def cmd_address(a: argparse.Namespace) -> None:
+    address, public_key = get_address(open_box(a.emu))
     if BOX_JSON.exists():
         old = load_json(BOX_JSON)["address"]
         if old.lower() != address.lower() and not a.force:

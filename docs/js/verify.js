@@ -21,7 +21,7 @@ const state = {
   revealing: false,
   autoReveal: false, // after the first tap, new winners are revealed as they come in
   shownPull: -1, // index of the prize-bag pull last animated
-  linked: null, // {number, message, signature} of a draw link
+  linked: null, // {number, message, signature, entriesBytes} of a draw link
   linkedShown: false, // its winner or prize was revealed
 };
 
@@ -46,7 +46,7 @@ async function load() {
     const base = `raffles/${slug}`;
     [state.box, state.bytes, state.chain] = await Promise.all([
       getJSON("box.json"),
-      getBytes(`${base}/entries.json`),
+      loadList(`${base}/entries.json`),
       // a linked draw can be checked without draws.json, all but the chain
       state.linked ? getJSON(`${base}/draws.json`).catch(() => null) : getJSON(`${base}/draws.json`),
     ]);
@@ -67,14 +67,28 @@ async function load() {
   setInterval(poll, POLL_MS);
 }
 
+/** The list: out of the link if it has one. null: not published yet (fine for a linked draw). */
+async function loadList(url) {
+  if (state.linked?.entriesBytes) return state.linked.entriesBytes;
+  try {
+    return await getBytes(url);
+  } catch (e) {
+    if (state.linked && e.status === 404) return null;
+    throw e;
+  }
+}
+
 function check() {
+  // A registration raffle's list is published together with draws.json. Until that is there, the list
+  // is pending, even if entries.json happens to show up first. A bag in the link needs no publishing.
+  const pending = state.linked && !state.linked.entriesBytes && !state.chain;
   const input = {
-    entriesBytes: state.bytes,
+    entriesBytes: pending ? null : state.bytes,
     chain: state.chain,
     boxAddress: state.box.address,
     verifyMessage: (message, signature) => window.ethers.verifyMessage(message, signature),
   };
-  return state.linked ? checkLinked({ ...input, ...state.linked }) : replay(input);
+  return state.linked ? checkLinked({ ...state.linked, ...input }) : replay(input);
 }
 
 /** New draws pushed since the page opened? Draws arrive one at a time during a live raffle. */
@@ -82,7 +96,8 @@ async function poll() {
   if (document.visibilityState !== "visible" || state.revealing) return;
   try {
     const chain = await getJSON(`raffles/${state.slug}/draws.json`);
-    if (JSON.stringify(chain) === JSON.stringify(state.chain)) return;
+    if (state.bytes && JSON.stringify(chain) === JSON.stringify(state.chain)) return;
+    if (!state.bytes) state.bytes = await loadList(`raffles/${state.slug}/entries.json`);
     state.chain = chain;
     state.result = await check();
     if (state.linked) renderLinked();
@@ -133,23 +148,31 @@ function verdict() {
 
 const mark = (ok) => el("span", { class: `mark ${ok ? "ok" : "bad"}`, "aria-label": ok ? "passed" : "failed" }, ok ? "✓" : "✗");
 
+/** Places are drawn from the last one up to 1st (draws.json "places", set by the dashboard). */
+function winnerLabel(i) {
+  const places = state.chain?.places;
+  if (places > i) return `${ordinal(places - i)} place`;
+  return state.chain ? `Winner ${i + 1}` : "Winner"; // before the push, the place isn't known here
+}
+
 const waitingMark = () => el("span", { class: "mark wait", "aria-label": "waiting" }, "…");
 
 // ------------------------------------------------------------------------------------------- one draw, from its link
 function renderLinked() {
   const r = state.result;
   const { number, message, signature } = state.linked;
-  const bag = r.doc.mode === "prize-bag";
+  const bag = r.mode === "prize-bag";
   const stage = el("div", { class: "stage", id: "stage" });
   const reveal = r.entry && !state.linkedShown;
   app.replaceChildren(
     el("h1", {}, r.fields?.raffle ?? state.slug),
     el("p", {}, el("span", { class: "badge" }, bag ? "🎒 Prize bag" : "🏆 Winners"), " ", el("span", { class: "badge" }, `Draw ${number}`)),
     r.ok
-      ? el("div", { class: "verdict ok" }, "✔ This draw checks out: signed by the box and picked from the published list.")
+      ? el("div", { class: "verdict ok" }, linkedVerdict(r))
       : el("div", { class: "verdict bad" }, "✘ This draw failed a check. Don't trust it; see below."),
     stage,
     linkedChecks(),
+    el("div", { id: "linked-bag" }),
     el("p", {}, el("a", { href: `#${state.slug}` }, "See the whole raffle")),
     el(
       "details",
@@ -162,7 +185,34 @@ function renderLinked() {
   );
   soundButton.hidden = !r.entry;
   if (reveal) revealLinked(stage);
-  else fillLinked(stage, false);
+  else {
+    fillLinked(stage, false);
+    showLinkedBag();
+  }
+}
+
+/** The bag this pull came from. Not shown before the reveal: it would give the prize away. */
+function showLinkedBag() {
+  const r = state.result;
+  if (!r.ok || !r.doc?.blanksStay) return;
+  const known = !!r.chain; // which prizes were gone is only known from the earlier draws
+  const left = known ? r.left.filter((e) => e.id !== r.entry.id || e.name === "Blank") : r.doc.entries;
+  const prizes = r.remaining - r.doc.blanks;
+  const after = r.entry?.name === "Blank" ? `still ${prizes}, the blank went back in` : `${prizes - 1}, the prize is out`;
+  document.getElementById("linked-bag").replaceChildren(
+    el(
+      "div",
+      { class: "card" },
+      el("h3", {}, known ? "The bag after this pull" : "The full bag at the start"),
+      prizeCounts(r.doc, left),
+      el("p", { class: "small muted" }, `Prizes left before this pull: ${prizes}. After it: ${after}.`),
+    ),
+  );
+}
+
+function linkedVerdict(r) {
+  if (!r.doc) return "✔ Signed by the box, and the pick is right. The list check is pending publication.";
+  return `✔ This draw checks out: signed by the box and picked from ${state.linked.entriesBytes ? "this bag" : "the published list"}.`;
 }
 
 function fillLinked(stage, animate) {
@@ -173,14 +223,15 @@ function fillLinked(stage, animate) {
   } else if (!r.entry) {
     stage.replaceChildren(
       el("div", { class: "label" }, `Draw ${number}`),
-      el("div", { class: "big" }, `Pick ${r.pick} of ${r.remaining}`),
-      el("div", { class: "muted" }, `The ${r.doc.mode === "prize-bag" ? "prize" : "name"} shows up here once the earlier draws are published.`),
+      r.isPrize ? el("div", { class: "emoji" }, "🎁") : "",
+      el("div", { class: "big" }, r.isPrize ? "A prize!" : `Pick ${r.pick} of ${r.remaining}`),
+      el("div", { class: "muted" }, `The ${r.mode === "prize-bag" ? "prize" : "name"} shows up here once ${r.doc ? "the earlier draws are" : "the raffle is"} published.`),
     );
-  } else if (r.doc.mode === "prize-bag") {
-    fillPull(stage, { entry: r.entry, draw: number, ok: true }, r.doc.entries.length - r.remaining + 1, animate);
+  } else if (r.mode === "prize-bag") {
+    fillPull(stage, { entry: r.entry, draw: number, ok: true }, null, animate);
   } else {
     stage.replaceChildren(
-      el("div", { class: "label" }, `Winner ${r.doc.entries.length - r.remaining + 1}`),
+      el("div", { class: "label" }, winnerLabel(r.total - r.remaining)),
       el("div", { class: "big landed" }, r.entry.name),
     );
   }
@@ -188,18 +239,19 @@ function fillLinked(stage, animate) {
 
 async function revealLinked(stage) {
   const r = state.result;
-  const blank = r.doc.mode === "prize-bag" && r.entry.name === "Blank";
+  const blank = r.mode === "prize-bag" && r.entry.name === "Blank";
   state.revealing = true; // no polling meanwhile
-  if (r.doc.mode === "prize-bag") {
+  if (r.mode === "prize-bag") {
     await wobble(stage);
     fillLinked(stage, true);
     if (blank) playBlank();
     else playCrash();
   } else {
-    await drumRoll(stage, r.left.map((e) => e.name), r.entry.name, `Winner ${r.doc.entries.length - r.remaining + 1}`);
+    await drumRoll(stage, r.left.map((e) => e.name), r.entry.name, winnerLabel(r.total - r.remaining));
   }
   state.revealing = false;
   state.linkedShown = true;
+  showLinkedBag();
   if (!blank) celebrate();
 }
 
@@ -208,20 +260,24 @@ function linkedChecks() {
   const c = r.checks;
   const rows = [
     [c.signature, r.signer ? `Signed by the box${c.signature ? "" : `: no, by ${r.signer}`}` : "Signature is invalid"],
-    [c.list, "Quotes the SHA-256 of the published list"],
-    [c.total, `total = ${r.doc.entries.length} entries`],
+    ...(r.doc ? [[c.list, `Quotes the SHA-256 of ${state.linked.entriesBytes ? "the bag in this link" : "the published list"}`]] : []),
+    [c.total, `total = ${r.total}${r.doc?.blanksStay ? ` in the full bag, ${r.doc.blanks} of them blanks` : r.mode === "prize-bag" ? " items in the full bag" : " entries"}`],
     [c.pick, r.pick === null ? "pick = random mod remaining + 1" : `pick = random mod ${r.remaining} + 1 = ${r.pick}, the ${ordinal(r.pick)} entry still left`],
     [c.format, `Signed text is a v1 draw of this raffle, number ${state.linked.number}`],
   ];
   if (r.chain) {
     rows.push(
       [r.chain.remaining, `Chain: remaining = ${r.remaining} fits the earlier draws`],
-      [r.chain.prev, r.remaining === r.doc.entries.length ? "Chain: first draw, prev is none" : "Chain: prev = SHA-256 of the previous draw's signed text"],
+      [r.chain.prev, r.fields.prev === "none" ? "Chain: first draw, prev is none" : "Chain: prev = SHA-256 of the previous draw's signed text"],
     );
   }
   const items = rows.map(([ok, text]) => el("li", {}, mark(ok), el("span", {}, text)));
+  if (!r.doc && r.ok) {
+    const text = "List check: pending publication. The full list is published after the raffle; its SHA-256 must then be the one this draw quotes: ";
+    items.push(el("li", { class: "waiting" }, waitingMark(), el("span", {}, text, el("span", { class: "mono" }, r.fields["list-sha256"]))));
+  }
   // after another failure the chain isn't looked at, so there is nothing to wait for
-  if (!r.chain && r.ok) items.push(el("li", { class: "waiting" }, waitingMark(), el("span", {}, "chain check: waiting for push")));
+  if (!r.chain && r.ok) items.push(el("li", { class: "waiting" }, waitingMark(), el("span", {}, "Chain check: pending publication of the earlier draws")));
   return el("div", { class: "card" }, el("h3", {}, "Checks, done in your browser"), el("ul", { class: "checks" }, ...items));
 }
 
@@ -247,7 +303,7 @@ function winners() {
     stage.append(el("div", { class: "emoji" }, "🥁"), el("div", { class: "label" }, `${results.length} winner${results.length === 1 ? "" : "s"} drawn`), el("div", { class: "actions", style: null }, reveal, skip));
   } else if (!state.revealing) {
     const last = results[results.length - 1];
-    stage.append(el("div", { class: "label" }, results.length === 1 ? "Winner" : `Winner ${results.length}`), el("div", { class: "big landed" }, last.entry?.name ?? "?"));
+    stage.append(el("div", { class: "label" }, state.chain.places ? winnerLabel(results.length - 1) : results.length === 1 ? "Winner" : `Winner ${results.length}`), el("div", { class: "big landed" }, last.entry?.name ?? "?"));
   }
   const list = el("ol", { class: "winners", id: "winner-list" }, ...results.map((r, i) => winnerItem(r, i)));
   return [stage, results.length ? el("h2", {}, "Winners") : null, list].filter(Boolean);
@@ -258,7 +314,7 @@ function winnerItem(r, i) {
   return el(
     "li",
     { id: `winner-${i}` },
-    el("span", { class: "n" }, `${i + 1}.`),
+    el("span", { class: "n" }, state.chain.places > i ? ordinal(state.chain.places - i) : `${i + 1}.`),
     shown ? el("span", { class: "name" }, r.entry?.name ?? "?") : el("span", { class: "name hidden" }, "• • •"),
     shown ? mark(r.ok) : null,
   );
@@ -274,7 +330,7 @@ async function revealAll() {
     const r = results[state.revealed];
     const won = new Set(results.slice(0, state.revealed).map((x) => x.entry?.id));
     const candidates = doc.entries.filter((e) => !won.has(e.id)).map((e) => e.name);
-    await drumRoll(stage, candidates, r.entry?.name ?? "?", `Winner ${state.revealed + 1}`);
+    await drumRoll(stage, candidates, r.entry?.name ?? "?", winnerLabel(state.revealed));
     document.getElementById(`winner-${state.revealed}`)?.replaceWith(winnerItem(r, state.revealed++));
     if (r.ok) celebrate();
     await sleep(reduceMotion ? 0 : 1500);
@@ -314,20 +370,37 @@ function prizeBag(visible, pending) {
     fillPull(stage, visible[visible.length - 1], visible.length, state.justPulled);
   }
   const takenIds = new Set(visible.map((r) => r.entry?.id));
-  const left = doc.entries.filter((e) => !takenIds.has(e.id));
-  const items = doc.entries.map((e) =>
-    el("li", { class: [takenIds.has(e.id) ? "gone" : "", e.name === "Blank" ? "blank" : ""].join(" ").trim() || null }, e.name),
-  );
+  // where blanks go back into the bag, they never run out: count only the prizes
+  const shown = doc.blanksStay ? doc.entries.filter((e) => e.name !== "Blank") : doc.entries;
+  const left = shown.filter((e) => !takenIds.has(e.id));
+  const chip = (e) =>
+    el("li", { class: [takenIds.has(e.id) ? "gone" : "", e.name === "Blank" ? "blank" : ""].join(" ").trim() || null }, e.name);
+  const contents = doc.blanksStay ? el("div", { class: "card" }, prizeCounts(doc, left)) : el("ul", { class: "bag" }, ...shown.map(chip));
+  const what = doc.blanksStay ? " prizes" : "";
   const pulls = [...visible].reverse().map((r) =>
     el("li", {}, el("span", { class: "n" }, `${r.index + 1}.`), el("span", { class: "name" }, r.entry?.name ?? "?"), mark(r.ok)),
   );
   return [
     stage,
-    el("h2", {}, left.length ? `The bag: ${left.length} of ${doc.entries.length} left` : "The bag is empty"),
-    el("ul", { class: "bag" }, ...items),
+    el("h2", {}, left.length ? `The bag: ${left.length} of ${shown.length}${what} left` : doc.blanksStay ? "All prizes are gone" : "The bag is empty"),
+    contents,
     visible.length ? el("h2", {}, "Pulls, latest first") : null,
     el("ol", { class: "winners" }, ...pulls),
   ].filter(Boolean);
+}
+
+/** One line per prize, as on the dashboard: how many of `left` there are. Blanks always stay. */
+function prizeCounts(doc, left) {
+  const count = (entries, name) => entries.filter((e) => e.name === name).length;
+  const names = [...new Set(doc.entries.map((e) => e.name))].filter((name) => name !== "Blank");
+  const line = (name, n, total) =>
+    el("li", { class: n ? null : "gone" }, el("span", { class: "name" }, name), el("span", {}, el("strong", {}, String(n)), el("span", { class: "muted" }, ` of ${total}`)));
+  return el(
+    "ul",
+    { class: "counts" },
+    ...names.map((name) => line(name, count(left, name), count(doc.entries, name))),
+    doc.blanks ? el("li", { class: "blank" }, el("span", { class: "name" }, "Blanks (go back in)"), el("strong", {}, String(doc.blanks))) : null,
+  );
 }
 
 function fillWobble(stage) {
@@ -347,15 +420,19 @@ function fillPull(stage, r, number, animate) {
   const blank = name === "Blank";
   stage.className = blank ? "stage blank" : "stage";
   const parts = [
-    el("div", { class: "label" }, `Pull ${number} · draw ${r.draw}`),
+    el("div", { class: "label" }, number ? `Pull ${number} · draw ${r.draw}` : `Draw ${r.draw}`),
     el("div", { class: "emoji" }, blank ? "🙈" : "🎁"),
-    el("div", { class: `big${animate && !blank ? " landed" : ""}` }, name),
-    el("div", { class: "muted" }, blank ? "A blank! Not this time, thanks for playing." : r.ok ? "Congratulations!" : "This pull failed a check."),
+    el("div", { class: `big${blank ? "" : " gold"}${animate && !blank ? " landed" : ""}` }, name),
+    el("div", { class: "muted" }, blank ? blankText() : r.ok ? "Congratulations!" : "This pull failed a check."),
   ];
   if (blank && animate && !reduceMotion) {
     parts.push(el("div", { class: "bubbles", "aria-hidden": "true" }, ...[20, 38, 55, 70, 84].map((x, i) => bubble(x, i))));
   }
   stage.replaceChildren(...parts);
+}
+
+function blankText() {
+  return state.result.doc?.blanksStay ? "Not this time! The blank goes back into the bag." : "A blank! Not this time, thanks for playing.";
 }
 
 function bubble(leftPercent, i) {
@@ -425,7 +502,7 @@ function drawCard(r) {
   const rows = [
     [f.signature, r.signer ? `1. Signed by the box${f.signature ? "" : `: no, by ${r.signer}`}` : "1. Signature is invalid"],
     [f.list, "2. Quotes the SHA-256 of the published list"],
-    [f.counts, `3. total = ${total} entries, remaining = ${r.remaining} (${r.index} picked before)`],
+    [f.counts, `3. total = ${total} entries, remaining = ${r.remaining} (${total - r.remaining} ${state.result.doc.blanksStay ? "prizes " : ""}out before)`],
     [f.prev, r.index === 0 ? "4. First draw: prev is none" : "4. prev = SHA-256 of the previous draw's signed text"],
     [f.pick, `5. pick = random mod ${r.remaining} + 1 = ${r.pick}, the ${ordinal(r.pick)} entry still left`],
     [f.format, "Signed text is a v1 draw of this raffle, draw number goes up"],

@@ -1,15 +1,17 @@
-/* Dabao Raffle Box: dark, mobile-first, big type. */
+/* TUM Blockchain Club look, with the colors of host/dashboard/static/style.css. Dark (the logo is
+   white), mobile-first, big type. */
 :root {
-  --bg: #0d0f14;
-  --panel: #161a22;
-  --panel-2: #1e2430;
-  --line: #2a3140;
-  --text: #eef1f6;
-  --muted: #9aa4b5;
-  --accent: #ffcc4d;
-  --ok: #3ddc84;
-  --bad: #ff5c5c;
-  --radius: 16px;
+  --bg: #070b18;
+  --panel: #111831;
+  --panel-2: #1b2445;
+  --line: #2c3766;
+  --text: #f3f6ff;
+  --muted: #a4b0d4;
+  --accent: #5b8dff;
+  --gold: #ffcf4a;
+  --ok: #45df8c;
+  --bad: #ff7272;
+  --radius: 20px;
   color-scheme: dark;
 }
 
@@ -19,10 +21,14 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% -20%, #1a2a66 0%, var(--bg) 60%) no-repeat var(--bg);
   color: var(--text);
   font: 18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 760px; margin: 0 auto; padding: 16px 16px 0; }
+.logo { display: block; width: auto; height: clamp(44px, 12vw, 64px); }
 
 main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
 
@@ -58,9 +64,6 @@ pre {
   margin: 14px 0;
 }
 
-.top-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.top-nav a { text-decoration: none; font-weight: 600; }
-
 .badge {
   display: inline-block;
   padding: 2px 10px;
@@ -82,7 +85,7 @@ button, .button {
   border: 0;
   border-radius: 14px;
   background: var(--accent);
-  color: #1b1400;
+  color: #050a1c;
   font: inherit;
   font-weight: 700;
   font-size: 1.15rem;
@@ -90,6 +93,9 @@ button, .button {
   text-decoration: none;
 }
 button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+button.small { min-height: 44px; padding: 0 16px; font-size: 1rem; }
+button:hover, .button:hover { filter: brightness(1.12); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 button:disabled { opacity: 0.5; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
 
@@ -110,11 +116,11 @@ button:disabled { opacity: 0.5; cursor: default; }
   text-align: center;
   padding: 28px 16px;
   border-radius: 24px;
-  background: radial-gradient(ellipse at top, #2a2310 0%, var(--panel) 70%);
+  background: radial-gradient(ellipse at top, #22327a 0%, var(--panel) 70%);
   border: 1px solid var(--line);
   margin: 18px 0;
 }
-.stage .label { color: var(--muted); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.9rem; }
+.stage .label { color: var(--muted); font-weight: 600; font-size: 1.1rem; }
 .stage .big {
   font-size: clamp(2.4rem, 12vw, 4.5rem);
   font-weight: 800;
@@ -123,13 +129,13 @@ button:disabled { opacity: 0.5; cursor: default; }
   overflow-wrap: anywhere;
 }
 .stage .emoji { font-size: clamp(3rem, 16vw, 5rem); line-height: 1; }
-.rolling { color: var(--muted); filter: blur(0.5px); }
-.landed { animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); color: var(--accent); }
+.stage .gold { color: var(--gold); }
+.rolling, .stage.blank .big { color: var(--muted); }
+.landed { animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); color: var(--gold); }
 @keyframes land { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* blank: a friendly wobble and a few floating bubbles */
-.blank .emoji { display: inline-block; animation: wobble 1.2s ease-in-out 2; }
-.blank .big { color: var(--muted); }
+.stage.blank .emoji { display: inline-block; animation: wobble 1.2s ease-in-out 2; }
 @keyframes wobble {
   0%, 100% { transform: rotate(0); }
   25% { transform: rotate(-12deg); }
@@ -180,6 +186,14 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .bag li.gone { text-decoration: line-through; color: var(--muted); opacity: 0.55; }
 .bag li.blank { font-style: italic; }
+
+.counts { list-style: none; margin: 0; padding: 0; font-size: 1.2rem; }
+.counts li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.counts li:last-child { border: 0; }
+.counts .name { min-width: 0; overflow-wrap: anywhere; }
+.counts .gone { color: var(--muted); opacity: 0.6; }
+.counts .gone .name { text-decoration: line-through; }
+.counts .blank { color: var(--muted); }
 
 /* per-draw checks */
 .draw-card h3 { margin-top: 0; overflow-wrap: anywhere; }

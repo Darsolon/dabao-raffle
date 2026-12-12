@@ -19,7 +19,11 @@ export function el(tag, attrs = {}, ...children) {
 async function fresh(url) {
   const sep = url.includes("?") ? "&" : "?";
   const response = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
-  if (!response.ok) throw new Error(`${url}: ${response.status === 404 ? "not found" : response.status}`);
+  if (!response.ok) {
+    const error = new Error(`${url}: ${response.status === 404 ? "not found" : response.status}`);
+    error.status = response.status;
+    throw error;
+  }
   return response;
 }
 

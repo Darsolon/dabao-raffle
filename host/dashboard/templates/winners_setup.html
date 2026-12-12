@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}New registration raffle{% endblock %}
+{% block content %}
+<h1>🏆 New registration raffle</h1>
+<form id="form" class="card" autocomplete="off">
+  <label>Raffle name <input name="raffle" maxlength="64" required autofocus placeholder="TBC Sponsor Night"></label>
+  <label>Number of winners <input name="places" type="number" min="1" value="3" required></label>
+  <label>Registrations (CSV file) <input name="csv" type="file" accept=".csv,text/csv" required></label>
+  <label id="column-label" hidden>Which column has the names?
+    <select name="column" id="column"></select></label>
+  <p class="warning" id="warning" hidden></p>
+  <p class="error" id="error" hidden></p>
+  <div id="preview" hidden>
+    <h2><span id="count"></span></h2>
+    <ol class="tickets" id="tickets"></ol>
+    <p class="muted">SHA-256 of this list. Every draw is signed together with it, so the list can't change later:</p>
+    <p class="mono" id="sha"></p>
+    <button id="close">Close the list &amp; draw</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='winners_setup.js') }}"></script>{% endblock %}

@@ -24,10 +24,10 @@
   <h2>How it works</h2>
 
   <div class="card">
-    <h3>1. The list is published first</h3>
-    <p>Before anything is drawn, the list of entries is frozen into a fixed form and published here, together with its
-      SHA-256 fingerprint. Every draw quotes that fingerprint. If a single letter of the list changed afterwards,
-      no draw would match it any more.</p>
+    <h3>1. The list is fixed first</h3>
+    <p>Before anything is drawn, the list of entries is frozen into a fixed form and gets a SHA-256 fingerprint.
+      Every draw quotes that fingerprint. If a single letter of the list changed afterwards, no draw would match it
+      any more. Some raffles publish the list here before drawing, others only with the results.</p>
   </div>
 
   <div class="card">
@@ -72,7 +72,8 @@ pick: 17</pre>
   </div>
   <div class="card">
     <h3>🎒 Prize bag</h3>
-    <p>The entries are prizes, plus some "Blank" slips. Each pull takes one item out of the bag until it is empty.</p>
+    <p>The entries are prizes, plus some "Blank" slips. A pulled prize is out of the bag; a blank goes back in. It
+      ends when no prizes are left. (In some raffles blanks leave the bag too.)</p>
   </div>
 
   <h2>The box</h2>
@@ -92,7 +93,8 @@ pick: 17</pre>
         you have to trust the firmware for that.</li>
       <li>That no draws were made and thrown away at the end of a raffle: draws after the last published one leave
         no trace here. Watching draws live, and the draw numbers, make that visible.</li>
-      <li>That the list is fair: it only proves the list didn't change after it was published.</li>
+      <li>That the list is fair: it only proves the list didn't change after the first draw. If the list is
+        published only with the results, note its fingerprint when it is shown before the first draw.</li>
     </ul>
     <p class="small muted">Source code: <a href="https://github.com/Darsolon/dabao-raffle">github.com/Darsolon/dabao-raffle</a></p>
   </div>

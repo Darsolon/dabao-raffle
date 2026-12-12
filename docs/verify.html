@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#0d0f14">
-  <title>Raffle results</title>
+  <meta name="theme-color" content="#070b18">
+  <title>Raffle results · TUM Blockchain Club</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <!-- Pinned versions with integrity hashes: if the CDN served anything else, the browser would refuse it. -->
@@ -18,8 +18,11 @@
   <script type="module" src="js/verify.js"></script>
 </head>
 <body>
+<header>
+  <a href="./"><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club: all raffles"></a>
+  <button class="secondary small" id="sound" type="button" hidden>🔇 Sound</button>
+</header>
 <main>
-  <nav class="top-nav"><a href="./">🎟️ Dabao Raffle Box</a><button class="secondary" id="sound" type="button" hidden>🔇 Sound</button></nav>
   <div id="app"><p class="muted">Loading…</p></div>
 </main>
 </body>

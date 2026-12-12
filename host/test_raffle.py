@@ -72,6 +72,18 @@ def test_draw_must_match_the_request_and_move_forward() -> None:
         raffle.check_reply(reply(), EXPECTED, "0x" + "22" * 20, 0)
 
 
+def test_show_request() -> None:
+    sent: list[bytes] = []
+
+    class Box:
+        def exchange(self, data: bytes) -> bytes:
+            sent.append(data)
+            return b"\x04\xa0"  # type 0x04, empty map
+
+    raffle.show(Box(), "green", 3000)
+    assert sent == [bytes.fromhex("00000014" "04" "a2" "65") + b"color\x65green\x62ms\x19\x0b\xb8"]
+
+
 def test_pick_maps_to_the_entries_still_left() -> None:
     entries = [{"id": i, "name": n} for i, n in enumerate(["A", "B", "C", "D"], start=1)]
     draws = [{"entry": entries[3]}, {"entry": entries[0]}]  # D and A already drawn

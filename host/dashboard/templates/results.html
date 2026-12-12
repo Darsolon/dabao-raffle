@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ state.raffle }}: results{% endblock %}
+{% block header %}
+  {% if not state.done %}<a class="button secondary small" href="{{ url_for('live', slug=state.slug) }}">Keep drawing</a>{% endif %}
+{% endblock %}
+{% block content %}
+<h1>{{ state.raffle }}</h1>
+
+{% if not state.draws %}
+<p class="lead">Nothing drawn yet.</p>
+{% elif state.mode == "winners" %}
+{# Places are drawn from the last one up to 1st, so reversed: 1st place first. #}
+{% set ranked = state.draws|reverse|list %}
+{% if state.done %}
+<div class="podium">
+  {% for i in [1, 0, 2] if i < ranked|length %}
+  <div class="step step-{{ ranked[i].place }}">
+    <div class="podium-name">{{ ranked[i].name }}</div>
+    <div class="block"><span class="emoji">{{ ["🥇", "🥈", "🥉"][i] }}</span><span>#{{ ranked[i].ticket }}</span></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="qr-grid">
+  {% for d in ranked %}
+  <a class="card qr-card" href="{{ d.url }}" target="_blank" rel="noopener">
+    <img src="{{ d.qr }}" alt="QR code to verify this draw">
+    <span class="muted">{{ d.place }}. place · draw {{ d.draw }}</span>
+    <strong>{{ d.name }}</strong><span class="muted">Ticket #{{ d.ticket }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="lead">{{ state.draws|rejectattr("blank")|list|length }} prizes in {{ state.draws|length }} pulls.
+  {% if state.done %}No prizes are left.{% else %}{{ state.prizes|sum(attribute="left") }} prizes are still in the bag.{% endif %}</p>
+<ul class="rows">
+  {% for d in state.draws %}
+  <li><a href="{{ d.url }}" target="_blank" rel="noopener">
+    <span class="muted n">{{ d.n }}.</span><span class="emoji">{{ "🙈" if d.blank else "🎁" }}</span>
+    <strong class="grow{{ ' muted' if d.blank }}">{{ d.name }}</strong><span class="muted">draw {{ d.draw }} · verify ↗</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<section class="card" id="publish-card">
+  <h2>Publish</h2>
+  <p>Puts the {{ "bag" if state.mode == "prize-bag" else "full list of names" }} and all draws on the public site, so everyone can check the whole chain.
+    This commits docs/raffles/{{ state.slug }} and pushes it to GitHub.</p>
+  <p class="error" id="error" hidden></p>
+  {% set up_to_date = state.draws and state.published == state.draws|length %}
+  <p id="published"{% if not up_to_date %} hidden{% endif %}>✔ Published. The page updates a minute or so after the push:
+    <a href="{{ site }}/verify.html#{{ state.slug }}" target="_blank" rel="noopener">{{ site }}/verify.html#{{ state.slug }}</a></p>
+  <button id="publish" data-url="{{ url_for('publish', slug=state.slug) }}"
+    data-what="{{ 'the bag and its ' if state.mode == 'prize-bag' else state.total ~ ' names and ' }}{{ state.draws|length }} draws"
+    {% if not state.draws %} disabled{% endif %}{% if up_to_date %} hidden{% endif %}>Publish</button>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='results.js') }}"></script>{% endblock %}
