@@ -1,0 +1,42 @@
+{
+  "raffle": "Test Winners",
+  "list_sha256": "9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a",
+  "draws": [
+    {
+      "draw": 1,
+      "pick": 10,
+      "remaining": 10,
+      "entry": {
+        "id": 10,
+        "name": "Jonas"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Winners\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 10\nprev: none\ndraw: 1\nrandom: 94c84ced8e4400c771eb595f6356a68bf78e8049ad23d938c80a850dd001b2ad\npick: 10",
+      "signature": "0x796bb253888bb9c22398856d12d0601c0954c60e10979b9ac3bc3083d5a305df284d7c65dc7c0144bdcb58c1d8c761a6a5221a22c22afe2394895394be834f5c1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 2,
+      "pick": 9,
+      "remaining": 9,
+      "entry": {
+        "id": 9,
+        "name": "Ida"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Winners\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 9\nprev: 29073bfd76d4bfacc0159c482d9645c48968b9053f480ccbe0e35c3309569bd4\ndraw: 2\nrandom: ffee57449f13365fc9e2295585813a9f3b57f3f5ff6b81e353321a7eca20dfad\npick: 9",
+      "signature": "0x19a09b349c60b482ffabcd9a0c0205222c9b3b1d61a0ceeac78d731a44204fe909f663ceaad5756674135244b542a034094271eb45573928d802d0ab4edf653d1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 3,
+      "pick": 8,
+      "remaining": 8,
+      "entry": {
+        "id": 8,
+        "name": "Hugo"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Winners\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 8\nprev: 0e68c73ddcdf2b644a0443413d6573a5477991f6bff90da0c982ceee7183a2c9\ndraw: 3\nrandom: 7d02b4c85cf7a583d67407040c150eb70e1f997b783ef66cdbb296a416b0bfaf\npick: 8",
+      "signature": "0x1937f078bdcf4ddac94d92d0c0d6d27bd955590aec447bdf76c22b08bf63cad35b0ce43220e429ba1ed5a715703fab5160bd721f64dc45e0053f77db9de34eb91b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    }
+  ]
+}
