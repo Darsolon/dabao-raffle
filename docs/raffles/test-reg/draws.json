@@ -1,0 +1,44 @@
+{
+  "raffle": "Test Reg",
+  "list_sha256": "9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a",
+  "closed_at": "2026-12-12T17:57:56+00:00",
+  "draws": [
+    {
+      "draw": 21,
+      "pick": 5,
+      "remaining": 10,
+      "entry": {
+        "id": 5,
+        "name": "Eli"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Reg\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 10\nprev: none\ndraw: 21\nrandom: fa86057628b1b1ead87c05a5d8eb1d7fdf36dd69800b6a513770202a24d1aeb2\npick: 5",
+      "signature": "0x47abf0c7ab7430c3b0302fe0a84428bedc1f48ad92860b700923afa0ac1973d93c767ef22b3bbad3219878da8d2b341ee77b4edd1987d9fbc5d2780c8d6120e81b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 22,
+      "pick": 1,
+      "remaining": 9,
+      "entry": {
+        "id": 1,
+        "name": "Anna"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Reg\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 9\nprev: 26c0e6545ae384a81e6133de8898bb11a03dfeedadbc9ce64d609dda3d638680\ndraw: 22\nrandom: 7511b8397a3145ccbba2c80039ca200c5ea0947a804e8661138d8500d51a5ad6\npick: 1",
+      "signature": "0xf8845d827adc4c3d6940c45fb6c1da4c50e0af386af8344f06b723f80064f3da682eae2ac65d206da54db237e692fa78aa38f61c6362e3d8db970de5b660ba6f1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    },
+    {
+      "draw": 23,
+      "pick": 1,
+      "remaining": 8,
+      "entry": {
+        "id": 2,
+        "name": "Ben"
+      },
+      "message": "Dabao Raffle Box v1\nmode: winners\nraffle: Test Reg\nlist-sha256: 9bec136fe88b9b5d9b62777ccb35457cd166c78f1e3552bdd65b82d355dd262a\ntotal: 10\nremaining: 8\nprev: bf34e3c935ed0b431ab6a9b0f82536ff251f5b187447db31d4fb735c5145be52\ndraw: 23\nrandom: a8d9d52fcb41a1ebc4d76f91636caa01a6b2e2e270fc0157c0e00e8419cf20d0\npick: 1",
+      "signature": "0xb2748fd4522457653cc6c132b2a66c7d5718d7de3b479972fac694d9ebd339c73814ff19f23697e23f77e8e1bf6648ec1b4da79e012e91a496e77010a8f645bd1b",
+      "address": "0x58344c7AE5BD0a5437Cdc3277869DecF09e63dAa"
+    }
+  ],
+  "places": 3
+}
