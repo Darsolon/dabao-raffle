@@ -24,12 +24,51 @@ export function parseMessage(text) {
   return fields;
 }
 
+/**
+ * The draw inside a verify.html#SLUG/N/DATA link. DATA is base64url (no padding) of the JSON
+ * {"message", "signature"}. Returns {message, signature}, or null if it is damaged.
+ */
+export function decodeDraw(data) {
+  try {
+    const binary = atob(data.replaceAll("-", "+").replaceAll("_", "/"));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const { message, signature } = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return typeof message === "string" && typeof signature === "string" ? { message, signature } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Lowercase hex SHA-256 of bytes (Uint8Array) or of a string's UTF-8 bytes. */
 export async function sha256Hex(data) {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Parse and check the bytes of entries.json. */
+function readEntries(entriesBytes) {
+  let doc;
+  try {
+    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(entriesBytes));
+  } catch {
+    throw new Error("entries.json isn't valid JSON");
+  }
+  const problem = checkEntries(doc);
+  if (problem) throw new Error(problem);
+  return doc;
+}
+
+/** Who signed this message? null if the signature is malformed. */
+function signerOf(verifyMessage, message, signature) {
+  try {
+    return verifyMessage(message, signature);
+  } catch {
+    return null;
+  }
+}
+
+const sameAddress = (a, b) => !!a && a.toLowerCase() === b.toLowerCase();
 
 /** entries.json as written by raffle.py: {"mode", "entries": [{"id": 1, "name"}, ...]}. */
 function checkEntries(doc) {
@@ -58,15 +97,7 @@ function checkEntries(doc) {
  */
 export async function replay({ entriesBytes, chain, boxAddress, verifyMessage }) {
   const listHash = await sha256Hex(entriesBytes);
-  let doc;
-  try {
-    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(entriesBytes));
-  } catch {
-    throw new Error("entries.json isn't valid JSON");
-  }
-  const problem = checkEntries(doc);
-  if (problem) throw new Error(problem);
-
+  const doc = readEntries(entriesBytes);
   const entries = doc.entries;
   const total = entries.length;
   const taken = new Set(); // ids drawn so far
@@ -87,13 +118,8 @@ export async function replay({ entriesBytes, chain, boxAddress, verifyMessage })
       HEX64.test(f.random) &&
       BigInt(f.draw) > lastDraw;
 
-    let signer = null;
-    try {
-      signer = verifyMessage(record.message, record.signature);
-    } catch {
-      signer = null; // malformed signature
-    }
-    checks.signature = !!signer && signer.toLowerCase() === boxAddress.toLowerCase();
+    const signer = signerOf(verifyMessage, record.message, record.signature);
+    checks.signature = sameAddress(signer, boxAddress);
 
     checks.list = !!f && f["list-sha256"] === listHash;
     checks.counts = !!f && remaining > 0 && f.total === String(total) && f.remaining === String(remaining);
@@ -131,4 +157,66 @@ export async function replay({ entriesBytes, chain, boxAddress, verifyMessage })
     allOk: results.every((r) => r.ok),
     left: entries.filter((e) => !taken.has(e.id)),
   };
+}
+
+/**
+ * Check one draw that came in a link, which may not be in draws.json yet.
+ *   chain: draws.json, or null if it couldn't be loaded
+ *   number: the draw number from the link; message, signature: the draw itself
+ * Returns {doc, fields, signer, pick, remaining, checks, chain, entry, left, ok}:
+ *   checks  what the draw proves by itself: format, signature, list, total, pick
+ *   chain   {remaining, prev}, checked against the earlier draws in draws.json;
+ *           null while those aren't published yet
+ *   entry   the winner or prize. "The 3rd entry still left" only has a name once the earlier picks
+ *           are known, so it is null while chain is null, and when any check fails.
+ *   ok      false if any check failed (a waiting chain check is not a failure)
+ */
+export async function checkLinked({ entriesBytes, chain, boxAddress, verifyMessage, number, message, signature }) {
+  const listHash = await sha256Hex(entriesBytes);
+  const doc = readEntries(entriesBytes);
+  const total = doc.entries.length;
+  const f = parseMessage(message);
+  const signer = signerOf(verifyMessage, message, signature);
+  const result = { doc, listHash, fields: f, signer, pick: null, remaining: null, chain: null, entry: null, left: [], ok: false };
+  const numbersOk = !!f && [f.total, f.remaining, f.draw, f.pick].every((n) => DECIMAL.test(n)) && HEX64.test(f.random);
+  const remaining = numbersOk ? Number(f.remaining) : 0;
+  const inRange = remaining >= 1 && remaining <= total;
+  if (inRange) {
+    result.remaining = remaining;
+    result.pick = Number(BigInt("0x" + f.random) % BigInt(remaining)) + 1;
+  }
+  result.checks = {
+    format: numbersOk && f.mode === doc.mode && f.draw === number && (!chain || f.raffle === chain.raffle),
+    signature: sameAddress(signer, boxAddress),
+    list: !!f && f["list-sha256"] === listHash,
+    total: inRange && f.total === String(total),
+    pick: inRange && f.pick === String(result.pick),
+  };
+  if (!Object.values(result.checks).every(Boolean)) return result;
+
+  // The chain. The signed text says how many draws came before this one: total - remaining.
+  const drawNumber = (d) => {
+    const n = parseMessage(d.message)?.draw;
+    return n !== undefined && DECIMAL.test(n) ? BigInt(n) : -1n; // unreadable: replay() below fails it
+  };
+  const published = chain?.draws || [];
+  const earlier = published.filter((d) => drawNumber(d) < BigInt(number));
+  const notEarlier = published.filter((d) => drawNumber(d) >= BigInt(number));
+  const needed = total - remaining;
+  const firstIsFirst = (needed === 0) === (f.prev === "none");
+  if (firstIsFirst && earlier.length < needed && !notEarlier.length) {
+    result.ok = true; // nothing wrong so far, but the earlier draws aren't published yet
+    return result;
+  }
+  const before = await replay({ entriesBytes, chain: { ...chain, raffle: f.raffle, draws: earlier }, boxAddress, verifyMessage });
+  const expectedPrev = earlier.length ? await sha256Hex(earlier[earlier.length - 1].message) : "none";
+  // if this draw number is published, it must be this very draw
+  const same = notEarlier.every((d) => drawNumber(d) !== BigInt(number) || d.message === message);
+  result.chain = { remaining: earlier.length === needed && before.allOk, prev: f.prev === expectedPrev && same };
+  result.ok = result.chain.remaining && result.chain.prev;
+  if (result.ok) {
+    result.left = before.left;
+    result.entry = before.left[result.pick - 1];
+  }
+  return result;
 }

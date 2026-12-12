@@ -17,7 +17,9 @@ A raffle goes through four steps:
     3. Draw:
          raffle.py draw SLUG [--count K] [--emu]
        Each draw asks the box for a signed pick, checks the reply here, and appends it to
-       docs/raffles/SLUG/draws.json.
+       docs/raffles/SLUG/draws.json. It prints a link (and QR code) that carries the signed draw itself,
+       so a phone can check it before draws.json is pushed. Only the first draw's name shows up before
+       a push: later picks count the entries still left, so the page needs the earlier draws.
 
     Once per box: raffle.py address [--emu] writes the box's signing address to docs/box.json.
 
@@ -30,10 +32,12 @@ recovery and EIP-191 hashing, all in plain Python.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import hashlib
 import json
 import os
+import shutil
 import socket
 import struct
 import sys
@@ -379,8 +383,12 @@ def list_url(slug: str) -> str:
     return f"{SITE}/raffles/{slug}/entries.json"
 
 
-def verify_url(slug: str) -> str:
-    return f"{SITE}/verify.html#{slug}"
+def draw_url(slug: str, record: dict) -> str:
+    """verify.html#SLUG/N/DATA, N being the draw number. DATA is the signed draw as base64url: base64
+    with - and _ instead of + and /, and without the = padding, so it is safe inside a link."""
+    draw = {"message": record["message"], "signature": record["signature"]}
+    data = json.dumps(draw, ensure_ascii=False, separators=(",", ":")).encode()
+    return f"{SITE}/verify.html#{slug}/{record['draw']}/{base64.urlsafe_b64encode(data).decode().rstrip('=')}"
 
 
 def cmd_close(a: argparse.Namespace) -> None:
@@ -574,15 +582,17 @@ def cmd_draw(a: argparse.Namespace) -> None:
         for _ in range(a.count):
             record = draw_once(box, a.slug, chain, doc, box_address)
             show_result(doc["mode"], record)
+            print(f"verify: {draw_url(a.slug, record)}\n")
     finally:
         update_index()  # even if a later draw fails, list the ones that were saved
     if doc["mode"] == "prize-bag" and not entries_left(doc["entries"], chain["draws"]):
         print("The bag is now empty.")
-    print(f"saved in {(d / 'draws.json').relative_to(REPO)}; push it so others can verify:")
+    print(f"saved in {(d / 'draws.json').relative_to(REPO)}; push it so others can check the chain:")
     print(f'  git add docs/raffles && git commit -m "Draws for {a.slug}" && git push')
-    print(f"\nverify: {verify_url(a.slug)}")
-    show_qr(verify_url(a.slug))
-    webbrowser.open(verify_url(a.slug))
+    url = draw_url(a.slug, record)  # the last draw
+    print(f"\nscan to verify draw {record['draw']}:")
+    show_qr(url)
+    webbrowser.open(url)
 
 
 # ------------------------------------------------------------------------------------------- address
@@ -627,8 +637,14 @@ def show_qr(url: str) -> None:
     except ImportError:
         print("(pip install qrcode to show a QR code here)")
         return
-    qr = qrcode.QRCode(border=1)
+    # draw links are long: the lowest error correction keeps the code as small as possible
+    qr = qrcode.QRCode(border=1, error_correction=qrcode.constants.ERROR_CORRECT_L)
     qr.add_data(url)
+    qr.make()
+    width = qr.modules_count + 2  # one character per module, plus the border
+    if sys.stdout.isatty() and shutil.get_terminal_size().columns < width:
+        print(f"(QR code needs a terminal {width} columns wide: widen the window, or make the font smaller)")
+        return
     qr.print_ascii(invert=True)
 
 

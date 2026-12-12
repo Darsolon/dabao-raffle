@@ -2,6 +2,7 @@
 recorded from the emulator."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -116,3 +117,13 @@ def test_import_close_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert raffle.main(["import", str(form), "--raffle", "Test Night"]) == 1  # closed: can't change
     index = json.loads((tmp_path / "docs" / "raffles" / "index.json").read_text())["raffles"]
     assert [(r["slug"], r["entries"], r["draws"]) for r in index] == [("test-night", 2, 0)]
+
+
+def test_draw_link_carries_the_signed_draw() -> None:
+    message = MESSAGE.replace("TBC", "Grüße 🎟")
+    url = raffle.draw_url("tbc", {"draw": 12, "message": message, "signature": "0x" + SIGNATURE.hex(), "pick": 4})
+    slug, number, data = url.removeprefix(raffle.SITE + "/verify.html#").split("/")
+    assert (slug, number) == ("tbc", "12")
+    assert "=" not in data
+    decoded = json.loads(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)))
+    assert decoded == {"message": message, "signature": "0x" + SIGNATURE.hex()}

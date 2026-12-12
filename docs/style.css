@@ -188,6 +188,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .mark { flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
 .mark.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
 .mark.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+.mark.wait { background: var(--panel-2); color: var(--muted); }
+.checks .waiting span { color: var(--muted); }
 details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 
 .hero-emoji { font-size: 3.5rem; line-height: 1; }
