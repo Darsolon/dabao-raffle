@@ -1,7 +1,7 @@
 // The verify page: everything it checks comes from the link itself. The only other input is the
 // Dabao's address in box.json.
 import { BLANK, decodeLink, namesFromFile, replay } from "./core.js";
-import { $, boxAddress, el, prizeLines, verifyMessage } from "./dom.js";
+import { $, boxAddress, drawNumber, el, prizeLines, verifyMessage } from "./dom.js";
 
 const show = (...nodes) => $("app").replaceChildren(...nodes.filter(Boolean));
 const message = (title, text, ...more) => show(el("h1", {}, title), el("p", { class: "lead" }, text), ...more);
@@ -31,7 +31,7 @@ function canUnpack() {
 async function render({ raffle, draws, claimed }, address) {
   const state = await replay(raffle, draws, address, verifyMessage);
   if (!state.ok) {
-    return show(el("h1", { class: "bad" }, "✗ Not valid"), el("p", { class: "lead" }, "This result was not signed by our Dabao, or it was changed afterwards. Don’t trust it. Scan the code again, and if it still fails, show this page to the host."));
+    return show(el("h1", { class: "bad cross" }, "Not valid"), el("p", { class: "lead" }, "This result was not signed by our Dabao, or it was changed afterwards. Don’t trust it. Scan the code again, and if it still fails, show this page to the host."));
   }
   const { results } = state;
   const last = results.at(-1);
@@ -51,6 +51,7 @@ async function render({ raffle, draws, claimed }, address) {
     claimed ? el("p", { class: "claim" }, `The host says number ${last.position} is `, el("strong", {}, nameOf(last)), ". The name itself isn’t signed.") : null,
     claimed || bag ? null : el("p", { class: "claim" }, `They are ${number} on the signed list.`),
     el("p", { class: "muted" }, "Signed by our Dabao, the small board that made this draw."),
+    el("p", { class: "number" }, drawNumber(last)),
     state.gap ? el("p", { class: "warn" }, `This Dabao also made ${missingDraws(results)}, not shown here. Ask the host why.`) : null,
     bag ? more("Prizes after this draw", el("ul", { class: "prizes" }, ...prizeLines(raffle, results))) : null,
     !bag && several ? more(`All ${results.length} winners`, el("ol", { class: "winners" }, ...results.map((r) => (claimed ? el("li", {}, `Number ${r.position}`, el("span", { class: "muted" }, ` · ${nameOf(r)}`)) : el("li", {}, nameOf(r)))))) : null,

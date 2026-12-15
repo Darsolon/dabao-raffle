@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#070b18">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9F%3C/text%3E%3C/svg%3E">
+  <meta name="theme-color" content="#0b0d14">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235f8bff' d='M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script src="vendor/ethers.umd.min.js" defer></script>
   <script src="vendor/qrcode.js" defer></script>
@@ -25,31 +25,36 @@
 
   <form id="setup" class="card" hidden>
     <label for="name">Raffle name</label>
-    <input id="name" maxlength="64" required autocomplete="off" placeholder="Friday raffle">
+    <input id="name" maxlength="64" required autocomplete="off" placeholder="For example, Friday raffle">
     <fieldset>
       <legend>What do you want to draw?</legend>
       <label class="choice"><input type="radio" name="mode" value="winners" checked> Winners</label>
       <label class="choice"><input type="radio" name="mode" value="prize-bag"> Prizes from a bag</label>
     </fieldset>
     <div id="winners-fields">
-      <button id="open-signup" type="button" class="secondary" hidden>Open signup</button>
-      <p id="signup-open" class="row" hidden>
-        <button id="show-signup" type="button">Show signup code</button>
-        <span id="signup-count" class="muted"></span>
-      </p>
-      <label for="add">Add a name</label>
-      <input id="add" maxlength="40" autocomplete="off" placeholder="Type a name and press Enter">
-      <label for="names">Participants, one per line</label>
-      <textarea id="names" rows="8" spellcheck="false"></textarea>
-      <p id="count" class="muted"></p>
-      <p id="csv-row" class="row">
-        <label class="button secondary" for="csv">Import CSV</label>
-        <input id="csv" type="file" accept=".csv,.tsv,.txt,text/csv" class="visually-hidden">
-        <select id="column" aria-label="Column with the names" hidden></select>
-        <label id="heading-row" class="choice" hidden><input id="heading" type="checkbox"> The first row is a heading</label>
-        <button id="csv-replace" type="button" class="secondary" hidden>Replace the list instead</button>
-      </p>
-      <p class="small muted">Only the winners’ names go into the verify link, not this list. Save the list file after the first draw, so people can check the names too.</p>
+      <div class="group" role="group" aria-labelledby="people">
+        <h2 id="people">Participants</h2>
+        <div class="row">
+          <button id="open-signup" type="button" class="secondary" hidden>Open signup</button>
+          <p id="signup-open" class="row" hidden>
+            <button id="show-signup" type="button" class="secondary">Show signup code</button>
+            <span id="signup-count" class="muted"></span>
+          </p>
+          <p id="csv-row" class="row">
+            <label class="button secondary" for="csv">Import CSV</label>
+            <input id="csv" type="file" accept=".csv,.tsv,.txt,text/csv" class="visually-hidden">
+            <select id="column" aria-label="Column with the names" hidden></select>
+            <label id="heading-row" class="choice" hidden><input id="heading" type="checkbox"> The first row is a heading</label>
+            <button id="csv-replace" type="button" class="secondary" hidden>Replace the list instead</button>
+          </p>
+        </div>
+        <label for="add">Add a name</label>
+        <input id="add" maxlength="40" autocomplete="off" placeholder="Type a name and press Enter">
+        <label for="names">All names, one per line</label>
+        <textarea id="names" rows="8" spellcheck="false"></textarea>
+        <p id="count" class="muted"></p>
+        <p class="small muted">Only the winners’ names go into the verify link, not this list. Save the list file after the first draw, so people can check the names too.</p>
+      </div>
       <label for="places">Number of winners</label>
       <input id="places" type="number" min="1" value="3" required>
     </div>
@@ -74,7 +79,7 @@
       <div class="qr-box"><a id="signup-qr" class="qr" target="_blank" rel="noopener" aria-label="Open the signup page"></a></div>
     </div>
     <p class="row">
-      <button id="edit-list" type="button">Edit list</button>
+      <button id="edit-list" type="button" class="secondary">Edit list</button>
       <button id="close-signup" type="button" class="secondary">Close signup</button>
     </p>
   </section>
@@ -86,7 +91,7 @@
       <div class="result">
         <p id="label" class="muted"></p>
         <p id="winner" class="big"></p>
-        <p id="signed" class="ok" hidden></p>
+        <p id="signed" class="ok" hidden><span id="signed-text"></span><span id="number" class="number"></span></p>
       </div>
       <div id="qr-box" class="qr-box">
         <a id="qr" class="qr" target="_blank" rel="noopener" aria-label="Open the verify page"></a>

@@ -22,6 +22,9 @@ export async function boxAddress() {
 export const shortAddress = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 export const verifyMessage = (text, signature) => window.ethers.verifyMessage(text, signature);
 
+/** The Dabao's own count of its draws, like the number on a raffle ticket: people can compare two screens. */
+export const drawNumber = ({ draw }) => `Dabao draw no. ${draw}`;
+
 /** What a prize bag still holds, one <li> per prize. */
 export function prizeLines(raffle, results) {
   const lines = prizeSummary(raffle, results).map(({ name, amount, picked }) =>

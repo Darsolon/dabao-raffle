@@ -3,7 +3,7 @@
 import { BLANK, MAX_ENTRIES, drawText, encodeLink, fromHex, listBytes, listItems, parseText, pickOf, prizeSummary, problemWith, replay, sha256, toHex } from "./core.js";
 import { cleanNames, decodeText, nameColumn, parseCsv } from "./csv.js";
 import { Dabao, supported } from "./dabao.js";
-import { $, boxAddress, el, prizeLines, shortAddress, verifyMessage } from "./dom.js";
+import { $, boxAddress, drawNumber, el, prizeLines, shortAddress, verifyMessage } from "./dom.js";
 import { closeSignup, deleteSignup, listSignups, openSignup, signupAvailable } from "./signup-api.js";
 
 const STORE = "dabao-raffle"; // the raffle in progress survives a reload
@@ -480,7 +480,9 @@ async function render() {
     : `${raffle.names.length} participants · ${draws.length - extras} of ${places} drawn${extras ? ` + ${extras} extra` : ""}`;
   $("label").textContent = !last ? "" : bag ? `Draw ${results.length}` : extras ? `Winner ${results.length} · extra draw` : places === 1 ? "Winner" : `Winner ${results.length}`;
   $("signed").hidden = !last;
-  $("signed").textContent = state.ok ? "✓ Signed by the Dabao" : "✗ The saved draws don’t verify";
+  $("signed-text").textContent = state.ok ? "Signed by the Dabao" : "The saved draws don’t verify";
+  $("number").hidden = !state.ok; // the same number is on the verify page
+  $("number").textContent = last ? drawNumber(last) : "";
   $("signed").className = state.ok ? "ok" : "bad";
   $("draw").hidden = state.done;
   $("draw").className = planned ? "secondary" : "";

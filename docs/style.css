@@ -1,14 +1,21 @@
 :root {
-  --bg: #070b18;
-  --panel: #111831;
-  --line: #2c3766;
-  --control: #6c7bb8; /* borders of fields and buttons */
-  --text: #f3f6ff;
-  --muted: #a4b0d4;
-  --accent: #8fb0ff;
-  --ok: #45df8c;
+  --bg: #0b0d14;
+  --panel: #11141c;
+  --line: #262a35;
+  --control: #646b7c; /* borders of fields and buttons, 3:1 on the background */
+  --text: #eef0f5;
+  --muted: #a3a9b8;
+  --hint: #7f8798; /* example text in empty fields */
+  --accent: #8fb0ff; /* the main action, links, the selection and focus, nothing else */
+  --ok: #4cc38a;
   --bad: #ff8585;
   --warn: #ffcf4a;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Lucide icons (ISC license) */
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01'/%3E%3C/svg%3E");
   color-scheme: dark;
   accent-color: var(--accent);
 }
@@ -30,17 +37,19 @@ header, main { max-width: 860px; margin: 0 auto; padding: 20px; }
 main { padding-bottom: 64px; }
 .logo { display: block; width: auto; height: 48px; }
 
-h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.1; margin: 0.3em 0; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2rem, 7vw, 3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; margin: 16px 0 12px; overflow-wrap: anywhere; }
 h1:focus { outline: none; } /* only focused by script, for screen readers */
-h2 { font-size: 1.4rem; margin: 0 0 0.4em; }
+h2 { font-size: 1.4rem; font-weight: 500; margin: 0 0 8px; }
+p { margin: 16px 0; }
+strong { font-weight: 600; }
 a { color: var(--accent); text-underline-offset: 0.15em; }
 h1, .lead { text-wrap: pretty; }
-.lead { font-size: 1.2rem; color: var(--muted); margin: 0.4em 0 1.2em; }
+.lead { font-size: 1.2rem; color: var(--muted); margin: 8px 0 24px; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
-pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.8rem; overflow-wrap: anywhere; }
+pre { font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; }
 pre { white-space: pre-wrap; margin: 0 0 1em; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -50,12 +59,12 @@ pre { white-space: pre-wrap; margin: 0 0 1em; }
 button, .button {
   display: inline-block;
   font: inherit;
-  font-weight: 600;
-  color: #070b18;
+  font-weight: 500;
+  color: var(--bg);
   background: var(--accent);
   border: 1px solid var(--accent);
   border-radius: 10px;
-  padding: 10px 20px;
+  padding: 8px 20px;
   cursor: pointer;
 }
 .secondary { color: var(--text); background: none; border-color: var(--control); }
@@ -63,37 +72,41 @@ button, .button {
   a:hover { color: var(--text); }
   summary:hover { color: var(--accent); }
   :is(button, .button):hover { background: #adc5ff; border-color: #adc5ff; }
-  .secondary:hover { background: var(--line); border-color: var(--accent); }
+  .secondary:hover { background: var(--line); border-color: var(--muted); }
 }
-:is(button, .button):active { transform: translateY(1px); }
+:is(button, .button):active { transform: scale(0.98); }
 :is(button:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; pointer-events: none; }
 :focus-visible, :has(+ .visually-hidden:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-#draw { font-size: 1.4rem; padding: 14px 36px; }
-#draw.secondary { font-size: 1rem; padding: 10px 14px; }
+#draw { font-size: 1.4rem; padding: 12px 32px; }
+#draw.secondary { font-size: 1rem; padding: 8px 16px; }
 
-label, legend { display: block; font-weight: 600; margin: 18px 0 6px; }
+label, legend { display: block; font-weight: 500; margin: 20px 0 8px; }
 form > label:first-child { margin-top: 0; }
-fieldset { border: 0; padding: 0; margin: 18px 0 0; }
+fieldset { border: 0; padding: 0; margin: 20px 0 0; }
 legend { padding: 0; margin-top: 0; }
 .choice { display: inline-block; font-weight: 400; margin: 0 20px 0 0; padding: 8px 0; }
-#open-signup, #signup-open { margin-top: 12px; }
+/* Four ways to fill one list */
+.group { border-block: 1px solid var(--line); margin: 24px 0; padding: 24px 0 8px; }
+.group .row { margin: 0; }
+.group > .row { margin-top: 16px; }
 .row label { margin: 0; }
+.row > .error { flex-basis: 100%; margin: 0; }
 input:not([type="radio"], [type="checkbox"]), textarea, select {
   font: inherit;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--control);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 8px 12px;
 }
-input::placeholder { color: var(--muted); opacity: 1; }
+input::placeholder { color: var(--hint); opacity: 1; }
 input:read-only { color: var(--muted); }
 #name, #add, textarea { width: 100%; }
 input[type="number"] { width: 8em; }
 form > button { margin-top: 24px; }
 [aria-invalid="true"] { border-color: var(--bad) !important; }
 
-.box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 #box-text { flex: 1 1 0; min-width: min(14em, calc(100% - 2em)); }
 .box::before { content: ""; flex: none; width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--muted); }
 .box.ok::before { background: var(--ok); }
@@ -102,12 +115,23 @@ form > button { margin-top: 24px; }
 #connect { flex: none; }
 #progress, #signup-status, #signup-count, #count, .prizes { font-variant-numeric: tabular-nums; }
 .error { color: var(--bad); }
-.warn { border-left: 4px solid var(--warn); padding: 4px 0 4px 16px; }
+
+/* Icons take the colour and the size of their text. */
+#signed::before, .cross::before, .warn::before { content: ""; flex: none; width: 1em; height: 1em; background: currentColor; mask: var(--check) center / contain no-repeat; }
+#signed.bad::before, .cross::before { mask-image: var(--cross); }
+.cross { display: flex; align-items: center; gap: 12px; }
+.warn { display: flex; gap: 12px; }
+.warn::before { width: 1.25em; height: 1.5em; background: var(--warn); mask-image: var(--alert); }
+#signed { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 0.4em; }
+
+/* The draw number, set like the number on a raffle ticket. */
+.number { font-family: var(--mono); font-size: 0.85em; font-variant-numeric: tabular-nums; color: var(--muted); }
+#number { margin-left: 0.4em; }
 
 .stage { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; min-height: 300px; text-align: center; }
 .result { flex: 1 1 280px; }
 .result p { margin: 0.3em 0; }
-.big { font-size: clamp(2.2rem, 8vw, 4rem); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.big { font-size: clamp(2.2rem, 8vw, 4rem); font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
 .qr-box { flex: 0 1 380px; }
 .qr-box.large { flex-basis: 600px; }
 .qr svg { display: block; width: 100%; background: #fff; border-radius: 8px; }
@@ -116,13 +140,13 @@ form > button { margin-top: 24px; }
 .winners { font-size: 1.2rem; padding-left: 1.6em; }
 .winners li { padding: 4px 0; overflow-wrap: anywhere; }
 .prizes { list-style: none; padding: 0; font-size: 1.1rem; }
-.prizes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.prizes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .prizes .gone { color: var(--muted); }
 
 .claim { font-size: 1.2rem; margin: 0.6em 0; overflow-wrap: anywhere; }
 details { max-width: 70ch; border-top: 1px solid var(--line); }
 p + details, #app:has(> :is(p, button):last-child) + details { margin-top: 36px; }
-summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+summary { cursor: pointer; padding: 12px 0; font-weight: 500; }
 summary:active { color: var(--accent); }
 details[open] { padding-bottom: 12px; }
 details h2 { margin-top: 1.2em; font-size: 1rem; }
@@ -147,16 +171,16 @@ details details { margin-top: 24px; }
 
 /* The reveal: the result lands, then its proof follows. */
 @media (prefers-reduced-motion: no-preference) {
-  #winner.landing { animation: land 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
-  #signed.landing { animation: follow 0.5s 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-  #qr-box.landing { animation: follow 0.6s 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  button, .button, summary, a { transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease); }
+  #winner.landing { animation: land 0.7s var(--ease); }
+  #signed.landing { animation: follow 0.5s 0.45s var(--ease) backwards; }
+  #qr-box.landing { animation: follow 0.6s 0.6s var(--ease) backwards; }
 }
 @keyframes land { from { color: var(--accent); transform: scale(0.86); filter: blur(6px); } }
 @keyframes follow { from { opacity: 0; } }
 
 /* The raffle and the signup code fill the window: projected, or on a laptop at a booth. The text and the
  * buttons are on the left, the code is on the right. Smaller windows keep the scrolling page above. */
-.qr-box.empty { border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
 .big.split { overflow-wrap: anywhere; }
 
 @media (min-width: 900px) and (min-height: 480px) {
@@ -199,6 +223,8 @@ details details { margin-top: 24px; }
     .result { display: flex; flex: 1; flex-direction: column; min-width: 0; height: 100%; }
     .result::before, .result::after { content: ""; flex: 1; }
     .result p { flex: none; margin: 0.4vh 0; font-size: clamp(1.1rem, 3.6vh, 2.6rem); }
+    .result #signed { justify-content: flex-start; }
+    #number { border-left: 2px dashed var(--control); padding-left: 0.8em; } /* the perforation */
     .result .big { transform-origin: 0 50%; font-size: 17vh; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: normal; text-wrap: balance; }
     .result .big.split { overflow-wrap: anywhere; }
 
@@ -232,6 +258,6 @@ details details { margin-top: 24px; }
     .winners { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr)); }
     .prizes li { padding: 0.35em 0; }
     .full > .row { order: 1; margin: 2vh 0 0; } /* below the lists */
-    .full .secondary { padding: 10px 14px; font-size: 1rem; }
+    .full .secondary { padding: 8px 16px; font-size: 1rem; }
   }
 }
