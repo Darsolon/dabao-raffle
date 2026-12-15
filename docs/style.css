@@ -23,7 +23,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 header, main { max-width: 860px; margin: 0 auto; padding: 20px; }
@@ -34,7 +34,6 @@ h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.1; margin: 0.3em 0; overf
 h1:focus { outline: none; } /* only focused by script, for screen readers */
 h2 { font-size: 1.4rem; margin: 0 0 0.4em; }
 a { color: var(--accent); text-underline-offset: 0.15em; }
-a:hover { color: var(--text); }
 h1, .lead { text-wrap: pretty; }
 .lead { font-size: 1.2rem; color: var(--muted); margin: 0.4em 0 1.2em; }
 .muted { color: var(--muted); }
@@ -60,8 +59,12 @@ button, .button {
   cursor: pointer;
 }
 .secondary { color: var(--text); background: none; border-color: var(--control); }
-:is(button, .button):hover { background: #adc5ff; border-color: #adc5ff; }
-.secondary:hover { background: var(--line); border-color: var(--accent); }
+@media (hover: hover) { /* on a touch screen these would stick after a tap */
+  a:hover { color: var(--text); }
+  summary:hover { color: var(--accent); }
+  :is(button, .button):hover { background: #adc5ff; border-color: #adc5ff; }
+  .secondary:hover { background: var(--line); border-color: var(--accent); }
+}
 :is(button, .button):active { transform: translateY(1px); }
 :is(button:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; pointer-events: none; }
 :focus-visible, :has(+ .visually-hidden:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -118,13 +121,26 @@ form > button { margin-top: 24px; }
 
 .claim { font-size: 1.2rem; margin: 0.6em 0; overflow-wrap: anywhere; }
 details { max-width: 70ch; border-top: 1px solid var(--line); }
-p + details, #app:has(> p:last-child) + details { margin-top: 36px; }
+p + details, #app:has(> :is(p, button):last-child) + details { margin-top: 36px; }
 summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
-summary:hover { color: var(--accent); }
+summary:active { color: var(--accent); }
 details[open] { padding-bottom: 12px; }
 details h2 { margin-top: 1.2em; font-size: 1rem; }
 details ul, details ol, summary + p { margin-top: 0; }
 details details { margin-top: 24px; }
+
+/* The verify page opens on a phone: the result comes right below the logo. */
+.verify main { padding-top: 4px; }
+.verify .muted:first-child { margin-top: 0; }
+.verify :is(p, li) { text-wrap: pretty; }
+.whole { display: inline-block; } /* "T-shirt" moves to the next line in one piece */
+@media (max-height: 480px) { /* a phone on its side */
+  .verify header { padding-block: 12px; }
+  .verify .logo { height: 36px; }
+  .verify h1 { font-size: 2rem; }
+  .verify #app > p { margin-block: 0.4em; }
+  .verify p + details { margin-top: 16px; }
+}
 
 .why p { max-width: 70ch; }
 .why { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 28px; }

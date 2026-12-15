@@ -8,10 +8,12 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script src="vendor/ethers.umd.min.js" defer></script>
+  <link rel="modulepreload" href="js/core.js">
+  <link rel="modulepreload" href="js/dom.js">
   <script type="module" src="js/verify.js"></script>
   <title>Verify a draw · Dabao Raffle</title>
 </head>
-<body>
+<body class="verify">
 <header><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club"></header>
 <main>
   <div id="app" aria-live="polite"><p class="muted">Checking the signature…</p></div>

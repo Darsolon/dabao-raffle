@@ -4,7 +4,7 @@ import { BLANK, decodeLink, namesFromFile, replay } from "./core.js";
 import { $, boxAddress, el, prizeLines, verifyMessage } from "./dom.js";
 
 const show = (...nodes) => $("app").replaceChildren(...nodes.filter(Boolean));
-const message = (title, text) => show(el("h1", {}, title), el("p", { class: "lead" }, text));
+const message = (title, text, ...more) => show(el("h1", {}, title), el("p", { class: "lead" }, text), ...more);
 
 async function main() {
   const data = location.hash.slice(1);
@@ -13,9 +13,19 @@ async function main() {
   try {
     link = await decodeLink(data);
   } catch {
+    if (!canUnpack()) return message("This browser is too old", "Update it, or open the link in another browser.");
     return message("This link is damaged", "Scan the QR code again, or copy the whole link.");
   }
   await render(link, await boxAddress());
+}
+
+/** Links are compressed. Phone browsers from before 2023 can't unpack them. */
+function canUnpack() {
+  try {
+    return !!new DecompressionStream("deflate-raw");
+  } catch {
+    return false;
+  }
 }
 
 async function render({ raffle, draws, claimed }, address) {
@@ -37,7 +47,7 @@ async function render({ raffle, draws, claimed }, address) {
   // The headline says only what the signature proves. A name from the link is the host's word.
   show(
     el("p", { class: "muted" }, `${raffle.name} · ${which}`),
-    el("h1", {}, el("span", { class: "ok" }, "Verified:"), ` ${drawn} was drawn`),
+    el("h1", {}, el("span", { class: "ok" }, "Verified:"), " ", el("span", bag ? { class: "whole" } : {}, drawn), " was drawn"),
     claimed ? el("p", { class: "claim" }, `The host says number ${last.position} is `, el("strong", {}, nameOf(last)), ". The name itself isn’t signed.") : null,
     claimed || bag ? null : el("p", { class: "claim" }, `They are ${number} on the signed list.`),
     el("p", { class: "muted" }, "Signed by our Dabao, the small board that made this draw."),
@@ -80,9 +90,10 @@ function missingDraws(results) {
 /** The Dabao signs positions in the list, not names, and the link leaves the list out to keep it private.
  * So the names are the host's word until someone checks them against the list file. */
 function listCheck(raffle, draws, address) {
-  const input = el("input", { type: "file", accept: ".json", id: "list-file", class: "visually-hidden" });
+  const input = el("input", { type: "file", accept: ".json,application/json", id: "list-file", class: "visually-hidden" });
   const note = el("p", { class: "small" }, "To check the name too, ask the host for the list file.");
   input.addEventListener("change", async () => {
+    if (!input.files.length) return; // the file picker was cancelled
     const names = await namesFromFile(new Uint8Array(await input.files[0].arrayBuffer()), raffle.hash);
     if (!names) return void (note.textContent = "That isn’t the list this Dabao signed.");
     await render({ raffle: { name: raffle.name, mode: raffle.mode, names }, draws, claimed: null }, address);
@@ -91,6 +102,12 @@ function listCheck(raffle, draws, address) {
   return el("div", {}, note, el("label", { class: "button secondary", for: "list-file" }, "Check with the list file"), input);
 }
 
-const run = () => main().catch(() => message("Couldn’t check this", "Check your connection and reload the page."));
+function failed() {
+  const again = el("button", { type: "button" }, "Try again");
+  again.addEventListener("click", () => location.reload());
+  message("Couldn’t check this", "Check your connection and reload the page.", again);
+}
+
+const run = () => main().catch(failed);
 addEventListener("hashchange", run);
 run();

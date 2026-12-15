@@ -14,7 +14,8 @@ export function el(tag, attributes = {}, ...children) {
 /** The address of the one Dabao whose signatures count. */
 export async function boxAddress() {
   const response = await fetch("box.json");
-  if (!response.ok) throw new Error("The page didn’t load completely. Check your connection and reload.");
+  // Without ethers no signature could be checked, and a good one would look forged.
+  if (!response.ok || !window.ethers) throw new Error("The page didn’t load completely. Check your connection and reload.");
   return (await response.json()).address;
 }
 
