@@ -5,7 +5,6 @@
     raffle_client.py [--tcp HOST:PORT | --hid] get-address ["m/44'/60'/0'/0/0"]
     raffle_client.py [--tcp HOST:PORT | --hid] draw --raffle NAME --list FILE --total N --remaining N
                      [--mode winners|prize-bag] [--prev FILE] [--out FILE] [--expect 0x..]
-    raffle_client.py [--tcp HOST:PORT | --hid] show green|red|off [--ms N]
 
 draw sends a DRAW request, then checks the reply independently of the device:
 the signed text has exactly the v1 format and echoes the request, `pick` is
@@ -25,7 +24,6 @@ import ethlib  # noqa: E402
 
 TYPE_CUSTOM = 0x02
 TYPE_DRAW = 0x03
-TYPE_SHOW = 0x04
 ERRORS = {1: "user-rejected", 2: "invalid-request", 3: "unsupported", 4: "busy", 5: "internal", 6: "not-ready"}
 
 # ---------------------------------------------------------------- CBOR (subset)
@@ -182,8 +180,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tcp", default="127.0.0.1:7600")
     ap.add_argument("--hid", action="store_true")
-    ap.add_argument("command", choices=["get-version", "get-address", "draw", "show"])
-    ap.add_argument("arg", nargs="?", help="path for get-address, color for show")
+    ap.add_argument("command", choices=["get-version", "get-address", "draw"])
+    ap.add_argument("arg", nargs="?", help="path for get-address")
     ap.add_argument("--path", default="m/44'/60'/0'/0/0")
     ap.add_argument("--mode", choices=["winners", "prize-bag"], default="winners")
     ap.add_argument("--raffle")
@@ -193,12 +191,9 @@ def main():
     ap.add_argument("--prev", help="previous draw's message file (hashed with SHA-256)")
     ap.add_argument("--out", help="save this draw's message here")
     ap.add_argument("--expect", help="address the recovered signer must equal")
-    ap.add_argument("--ms", type=int, default=3000, help="how long show lights the LED")
     a = ap.parse_args()
     if a.command == "draw" and None in (a.raffle, a.list, a.total, a.remaining):
         ap.error("draw needs --raffle, --list, --total and --remaining")
-    if a.command == "show" and a.arg not in ("green", "red", "off"):
-        ap.error("show needs a color: green, red or off")
     t = HidTransport() if a.hid else TcpTransport(a.tcp)
     if a.command == "get-version":
         r = request(t, {1: 2})
@@ -209,8 +204,6 @@ def main():
             print("public key", r[2].hex())
             print("address   ", r[3])
             print("chain code", r[4].hex())
-    elif a.command == "show":
-        r = check(t.exchange(frame(TYPE_SHOW, cbor_encode({"color": a.arg, "ms": a.ms}))))
     else:
         r = draw(t, a)
     sys.exit(1 if r is None else 0)
