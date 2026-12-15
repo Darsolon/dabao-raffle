@@ -1,277 +1,198 @@
-// Replays a raffle's chain of signed draws and checks every step. No DOM here, so it can be
-// tested outside a browser: the page passes in ethers.verifyMessage.
+// The raffle rules: list hash, signed text, verify links, checking. No DOM here, so node can test it.
 //
-// Nothing in draws.json is trusted except the signed text and its signature: the pick, the
-// remaining count and the chain are all re-derived from the signed text and entries.json.
+// A raffle is {name, mode: "winners", names: [...]} or
+//             {name, mode: "prize-bag", prizes: [{name, amount}], blanks}.
+// A draw is   {draw, random, signature}: everything else in the signed text follows from the list and
+// the draws before it. So checking means rebuilding the text and asking who signed it: if anything was
+// changed, the signer is no longer the Dabao.
 
-export const HEADER = "Dabao Raffle Box v1";
-export const FIELDS = ["mode", "raffle", "list-sha256", "total", "remaining", "prev", "draw", "random", "pick"];
-export const MODES = ["winners", "prize-bag"];
-const DECIMAL = /^(0|[1-9][0-9]*)$/;
-const HEX64 = /^[0-9a-f]{64}$/;
+export const BLANK = "Blank";
+export const MAX_ENTRIES = 100_000;
+const HEADER = "Dabao Raffle Box v1";
+const FIELDS = ["mode", "raffle", "list-sha256", "total", "remaining", "prev", "draw", "random", "pick"];
+const LINK_VERSION = 2;
+const DRAW_BYTES = 4 + 32 + 65; // draw number, random, signature
+const utf8 = new TextEncoder();
 
-/** The fields of a signed draw, or null unless it is exactly the v1 format. */
-export function parseMessage(text) {
-  if (typeof text !== "string") return null;
-  const lines = text.split("\n");
-  if (lines[0] !== HEADER || lines.length !== 1 + FIELDS.length) return null;
-  const fields = {};
-  for (const [i, name] of FIELDS.entries()) {
-    const line = lines[i + 1];
-    if (!line.startsWith(name + ": ")) return null;
-    fields[name] = line.slice(name.length + 2);
+export const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+export const fromHex = (hex) => Uint8Array.from(hex.replace(/^0x/, "").match(/../g) ?? [], (h) => parseInt(h, 16));
+const sameAddress = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+export async function sha256(data) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", typeof data === "string" ? utf8.encode(data) : data));
+}
+
+// ------------------------------------------------------------------------------------------- the list
+/** The list as the exact bytes whose SHA-256 is signed: JSON with sorted keys and no spaces. */
+export function listBytes(raffle) {
+  const doc =
+    raffle.mode === "winners"
+      ? { entries: raffle.names.map((name, i) => ({ id: i + 1, name })), mode: "winners" }
+      : { blanks: raffle.blanks, prizes: raffle.prizes.map(({ amount, name }) => ({ amount, name })) };
+  return utf8.encode(JSON.stringify(doc));
+}
+
+/** Everything that can be drawn, in order: the names, or each prize `amount` times and then the blanks. */
+export function listItems(raffle) {
+  if (raffle.mode === "winners") return raffle.names;
+  return [...raffle.prizes.flatMap((p) => Array(p.amount).fill(p.name)), ...Array(raffle.blanks).fill(BLANK)];
+}
+
+/** Why this raffle can't be drawn, or null. The name rules are the firmware's. */
+export function problemWith(raffle) {
+  const { name } = raffle;
+  if (typeof name !== "string" || !name || [...name].length > 64 || name.trim() !== name || /[\p{Cc}\u2028\u2029]/u.test(name)) {
+    return "The raffle needs a name of 1 to 64 characters.";
   }
-  return fields;
-}
-
-/** A prize bag as the exact bytes raffle.py hashes: keys sorted, no spaces, UTF-8. */
-function bagBytes(bag) {
-  const prizes = bag.prizes.map(({ amount, name }) => ({ amount, name }));
-  return new TextEncoder().encode(JSON.stringify({ blanks: bag.blanks, prizes }));
-}
-
-/**
- * The draw inside a verify.html#SLUG/N/DATA link. DATA is base64url (no padding) of the JSON
- * {"message", "signature", "bag"}; only prize bags from the dashboard have "bag".
- * Returns {message, signature, entriesBytes}, or null if it is damaged.
- */
-export function decodeDraw(data) {
-  try {
-    const binary = atob(data.replaceAll("-", "+").replaceAll("_", "/"));
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    const { message, signature, bag } = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (typeof message !== "string" || typeof signature !== "string") return null;
-    return { message, signature, entriesBytes: bag ? bagBytes(bag) : null };
-  } catch {
+  const text = (s) => typeof s === "string" && s !== "";
+  const whole = (n, min) => Number.isInteger(n) && n >= min && n <= MAX_ENTRIES;
+  if (raffle.mode === "winners") {
+    if (!Array.isArray(raffle.names) || !raffle.names.length || !raffle.names.every(text)) return "Add at least one participant.";
+    if (raffle.names.length > MAX_ENTRIES) return `At most ${MAX_ENTRIES} participants.`;
     return null;
   }
+  if (raffle.mode !== "prize-bag") return "Unknown kind of raffle.";
+  if (!Array.isArray(raffle.prizes) || !raffle.prizes.length) return "Add at least one prize.";
+  if (!raffle.prizes.every((p) => text(p?.name) && p.name !== BLANK && whole(p.amount, 1))) return "Every prize needs a name and an amount.";
+  if (!whole(raffle.blanks, 0)) return "The number of blanks must be 0 or more.";
+  const total = raffle.prizes.reduce((sum, p) => sum + p.amount, raffle.blanks);
+  return total > MAX_ENTRIES ? `At most ${MAX_ENTRIES} items in the bag.` : null;
 }
 
-/** Lowercase hex SHA-256 of bytes (Uint8Array) or of a string's UTF-8 bytes. */
-export async function sha256Hex(data) {
-  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+// ------------------------------------------------------------------------------------------- the signed text
+/** The text the Dabao signs (raffle-app/src/raffle.rs composes the same one). */
+export function drawText({ mode, name, hash, total, remaining, prev, draw, random, pick }) {
+  const values = [mode, name, hash, total, remaining, prev, draw, random, pick];
+  return [HEADER, ...FIELDS.map((field, i) => `${field}: ${values[i]}`)].join("\n");
 }
 
-/** Parse and check the bytes of entries.json. */
-function readEntries(entriesBytes) {
-  let doc;
-  try {
-    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(entriesBytes));
-  } catch {
-    throw new Error("entries.json isn't valid JSON");
+/** {field: value} of a signed text, or null if it isn't one. */
+export function parseText(text) {
+  const lines = String(text).split("\n");
+  if (lines[0] !== HEADER || lines.length !== FIELDS.length + 1) return null;
+  const out = {};
+  for (const [i, field] of FIELDS.entries()) {
+    if (!lines[i + 1].startsWith(`${field}: `)) return null;
+    out[field] = lines[i + 1].slice(field.length + 2);
   }
-  if (Array.isArray(doc?.prizes)) return expandBag(doc);
-  const problem = checkEntries(doc);
-  if (problem) throw new Error(problem);
-  return doc;
+  return out;
 }
+
+export const pickOf = (random, remaining) => Number(BigInt(`0x${random}`) % BigInt(remaining)) + 1;
 
 /**
- * The dashboard's prize bags are {"prizes": [{"name", "amount"}], "blanks"}. The items in the bag are
- * the prizes, each `amount` times, in list order, then the blanks. A pulled prize leaves the bag; a
- * pulled blank goes back in. (In the older kind, with "entries", blanks leave the bag too.)
+ * Walk through the draws and check each one.
+ *   raffle: as above, or {name, mode, hash, total} when the list itself isn't at hand
+ *   verifyMessage(text, signature) -> address of the signer (ethers.verifyMessage)
+ * Returns {hash, total, results, ok, prev, left, done, gap}:
+ *   results  [{draw, pick, remaining, random, signature, text, signer, ok, position, item}]: position is
+ *            the place in the full list, item the name there (null without the list)
+ *   prev     hash of the last text, for the next draw; left: positions still in, in order
+ *   gap      true if the draw numbers skip one: the Dabao made a draw that isn't shown here
  */
-function expandBag({ prizes, blanks }) {
-  const whole = (n, min) => Number.isInteger(n) && n >= min && n <= 100_000;
-  const good = prizes.length > 0 && prizes.every((p) => typeof p?.name === "string" && p.name !== "Blank" && whole(p.amount, 1));
-  const total = good && whole(blanks, 0) ? prizes.reduce((sum, p) => sum + p.amount, blanks) : 0;
-  if (total < 1 || total > 100_000) throw new Error("entries.json isn't a valid prize bag");
-  const names = prizes.flatMap((p) => Array(p.amount).fill(p.name));
-  const entries = [...names, ...Array(blanks).fill("Blank")].map((name, i) => ({ id: i + 1, name }));
-  return { mode: "prize-bag", entries, blanks, blanksStay: true };
-}
-
-/** Who signed this message? null if the signature is malformed. */
-function signerOf(verifyMessage, message, signature) {
-  try {
-    return verifyMessage(message, signature);
-  } catch {
-    return null;
-  }
-}
-
-const sameAddress = (a, b) => !!a && a.toLowerCase() === b.toLowerCase();
-
-/** entries.json as written by raffle.py: {"mode", "entries": [{"id": 1, "name"}, ...]}. */
-function checkEntries(doc) {
-  if (!doc || typeof doc !== "object" || !MODES.includes(doc.mode) || !Array.isArray(doc.entries)) {
-    return "entries.json isn't a raffle list";
-  }
-  for (const [i, e] of doc.entries.entries()) {
-    if (!e || e.id !== i + 1 || typeof e.name !== "string") return `entry ${i + 1} is malformed`;
-  }
-  return doc.entries.length ? null : "entries.json is empty";
-}
-
-/**
- * Replay a raffle.
- *   entriesBytes: the exact bytes of entries.json (Uint8Array)
- *   chain: draws.json ({raffle, list_sha256, draws: [{message, signature, entry, ...}]})
- *   boxAddress: the box's address from box.json
- *   verifyMessage(message, signature) -> signer address (ethers.verifyMessage)
- * Returns {doc, listHash, results: [...], allOk, left}. Each result has the draw's checks:
- *   format    the text is a v1 draw for this raffle and mode, its draw number goes up
- *   signature (1) the signature is valid and made by the box
- *   list      (2) list-sha256 is the SHA-256 of entries.json's bytes
- *   counts    (3) total is the list's length, remaining is what earlier picks left
- *   prev      (4) prev is the SHA-256 of the previous signed text ("none" for the first)
- *   pick      (5) pick = random mod remaining + 1, and it names the entry draws.json says
- */
-export async function replay({ entriesBytes, chain, boxAddress, verifyMessage }) {
-  const listHash = await sha256Hex(entriesBytes);
-  const doc = readEntries(entriesBytes);
-  const entries = doc.entries;
-  const total = entries.length;
-  const taken = new Set(); // ids drawn so far
+export async function replay(raffle, draws, boxAddress, verifyMessage) {
+  const items = raffle.hash ? null : listItems(raffle);
+  const hash = raffle.hash ?? toHex(await sha256(listBytes(raffle)));
+  const total = raffle.hash ? raffle.total : items.length;
+  const left = Array.from({ length: total }, (_, i) => i + 1);
+  const prizesLeft = () => (raffle.mode === "prize-bag" ? left.length - raffle.blanks : left.length);
   const results = [];
-  let previousMessage = null;
-  let lastDraw = 0n; // draw numbers are u64 on the box: BigInt
-  for (const [i, record] of (chain.draws || []).entries()) {
-    const f = parseMessage(record.message);
-    const left = entries.filter((e) => !taken.has(e.id));
+  let prev = null;
+  let gap = false;
+  for (const { draw, random, signature } of draws) {
     const remaining = left.length;
-    const checks = {};
-
-    checks.format =
-      !!f &&
-      f.mode === doc.mode &&
-      f.raffle === chain.raffle &&
-      [f.total, f.remaining, f.draw, f.pick].every((n) => DECIMAL.test(n)) &&
-      HEX64.test(f.random) &&
-      BigInt(f.draw) > lastDraw;
-
-    const signer = signerOf(verifyMessage, record.message, record.signature);
-    checks.signature = sameAddress(signer, boxAddress);
-
-    checks.list = !!f && f["list-sha256"] === listHash;
-    // a bag whose blanks stay ends with its last prize
-    const canDraw = remaining > (doc.blanksStay ? doc.blanks : 0);
-    checks.counts = !!f && canDraw && f.total === String(total) && f.remaining === String(remaining);
-    const expectedPrev = previousMessage === null ? "none" : await sha256Hex(previousMessage);
-    checks.prev = !!f && f.prev === expectedPrev;
-
-    let entry = null;
-    let pick = null;
-    if (f && HEX64.test(f.random) && remaining > 0) {
-      pick = (BigInt("0x" + f.random) % BigInt(remaining)) + 1n;
-      entry = left[Number(pick) - 1];
+    const last = results.at(-1)?.draw ?? null;
+    if (prizesLeft() < 1 || (last !== null && draw <= last)) {
+      results.push({ draw, random, signature, remaining, ok: false, text: "", signer: null, pick: null, position: null, item: null });
+      break; // nothing after this can be right
     }
-    checks.pick =
-      !!entry && f.pick === String(pick) && record.entry?.id === entry.id && record.entry?.name === entry.name;
+    gap ||= last !== null && draw !== last + 1;
+    const pick = pickOf(random, remaining);
+    const position = left[pick - 1];
+    const text = drawText({ mode: raffle.mode, name: raffle.name, hash, total, remaining, prev: prev ?? "none", draw, random, pick });
+    let signer = null;
+    try {
+      signer = verifyMessage(text, signature);
+    } catch {
+      // malformed signature
+    }
+    const item = items?.[position - 1] ?? null;
+    if (!(raffle.mode === "prize-bag" && item === BLANK)) left.splice(pick - 1, 1); // a blank goes back in
+    results.push({ draw, random, signature, remaining, pick, position, item, text, signer, ok: sameAddress(signer, boxAddress) });
+    prev = toHex(await sha256(text));
+  }
+  return { hash, total, results, ok: results.length > 0 && results.every((r) => r.ok), prev, left, done: prizesLeft() < 1, gap };
+}
 
-    if (entry && !(doc.blanksStay && entry.name === "Blank")) taken.add(entry.id);
-    previousMessage = record.message;
-    if (f && DECIMAL.test(f.draw)) lastDraw = BigInt(f.draw);
-    results.push({
-      index: i,
-      draw: f?.draw ?? "?",
-      pick: pick === null ? "?" : String(pick),
-      remaining,
-      entry, // computed here, not taken from draws.json
-      signer,
-      checks,
-      ok: Object.values(checks).every(Boolean),
-      record,
+// ------------------------------------------------------------------------------------------- verify links
+// DATA = base64url( version (1) | flags (1) | length of meta (3) | meta | draws (101 bytes each) )
+// meta is JSON, deflated if flags & 1. Short keys keep the QR code small.
+async function pipe(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+/**
+ * Everything needed to check the draws, as text for a link. Participants stay private: of their list,
+ * only its hash, its length and the winners' names go in. `state` is what replay() returned.
+ */
+export async function encodeLink(raffle, draws, state) {
+  let meta;
+  if (raffle.mode === "winners") meta = { n: raffle.name, h: state.hash, t: state.total, w: state.results.map((r) => r.item) };
+  else meta = { n: raffle.name, p: raffle.prizes.map((p) => [p.name, p.amount]), b: raffle.blanks };
+  let body = utf8.encode(JSON.stringify(meta));
+  let flags = 0;
+  const deflated = await pipe(body, new CompressionStream("deflate-raw"));
+  if (deflated.length < body.length) [body, flags] = [deflated, 1];
+  const out = new Uint8Array(5 + body.length + draws.length * DRAW_BYTES);
+  out.set([LINK_VERSION, flags, body.length >> 16, (body.length >> 8) & 255, body.length & 255]);
+  out.set(body, 5);
+  draws.forEach(({ draw, random, signature }, i) => {
+    const at = 5 + body.length + i * DRAW_BYTES;
+    new DataView(out.buffer).setUint32(at, draw);
+    out.set(fromHex(random), at + 4);
+    out.set(fromHex(signature), at + 36);
+  });
+  let binary = "";
+  for (const byte of out) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+/** The other way round: {raffle, draws, claimed}. Throws if the link is damaged.
+ * claimed: the winners' names in the link. The Dabao signs positions, so only the list confirms names. */
+export async function decodeLink(data) {
+  const binary = atob(data.replaceAll("-", "+").replaceAll("_", "/"));
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  if (bytes[0] !== LINK_VERSION) throw new Error("unknown link version");
+  const length = (bytes[2] << 16) | (bytes[3] << 8) | bytes[4];
+  let body = bytes.slice(5, 5 + length);
+  if (bytes[1] & 1) body = await pipe(body, new DecompressionStream("deflate-raw"));
+  const meta = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+
+  const rest = bytes.slice(5 + length);
+  if (body.length === 0 || rest.length === 0 || rest.length % DRAW_BYTES) throw new Error("link cut short");
+  const draws = [];
+  for (let at = 0; at < rest.length; at += DRAW_BYTES) {
+    draws.push({
+      draw: new DataView(rest.buffer).getUint32(at),
+      random: toHex(rest.slice(at + 4, at + 36)),
+      signature: `0x${toHex(rest.slice(at + 36, at + DRAW_BYTES))}`,
     });
   }
-  return {
-    doc,
-    listHash,
-    results,
-    allOk: results.every((r) => r.ok),
-    left: entries.filter((e) => !taken.has(e.id)),
-  };
+
+  if (meta.h !== undefined) {
+    const good = /^[0-9a-f]{64}$/.test(meta.h) && Number.isInteger(meta.t) && meta.t >= 1 && meta.t <= MAX_ENTRIES;
+    const claimed = Array.isArray(meta.w) && meta.w.length === draws.length ? meta.w.map(String) : null;
+    if (!good || !claimed || problemWith({ name: meta.n, mode: "winners", names: ["x"] })) throw new Error("bad raffle in link");
+    return { raffle: { name: meta.n, mode: "winners", hash: meta.h, total: meta.t }, draws, claimed };
+  }
+  const raffle = { name: meta.n, mode: "prize-bag", prizes: (meta.p ?? []).map(([name, amount]) => ({ name, amount })), blanks: meta.b };
+  const problem = problemWith(raffle);
+  if (problem) throw new Error(problem);
+  return { raffle, draws, claimed: null };
 }
 
-/**
- * Check one draw that came in a link, which may not be in draws.json yet.
- *   entriesBytes: the list (from the link, or entries.json), or null if it isn't published yet
- *   chain: draws.json, or null if it isn't published yet
- *   number: the draw number from the link; message, signature: the draw itself
- * Returns {doc, mode, fields, signer, pick, remaining, total, checks, chain, entry, isPrize, left, ok}:
- *   checks  what the draw proves by itself: format, signature, list, total, pick.
- *           list is null while the list isn't published
- *   chain   {remaining, prev}, checked against the earlier draws in draws.json;
- *           null while those aren't published yet
- *   entry   the winner or prize, null while it can't be known: "the 3rd entry still left" only has
- *           a name once the earlier picks are known. Also null when any check fails.
- *   isPrize true if this is a prize, even though which one isn't known yet
- *   ok      false if any check failed (waiting is not a failure)
- */
-export async function checkLinked({ entriesBytes, chain, boxAddress, verifyMessage, number, message, signature }) {
-  const doc = entriesBytes ? readEntries(entriesBytes) : null;
-  const f = parseMessage(message);
-  const signer = signerOf(verifyMessage, message, signature);
-  const result = { doc, mode: doc?.mode ?? f?.mode, fields: f, signer, pick: null, remaining: null, total: null, chain: null, entry: null, isPrize: false, left: [], ok: false };
-  const numbersOk = !!f && [f.total, f.remaining, f.draw, f.pick].every((n) => DECIMAL.test(n)) && HEX64.test(f.random);
-  const total = doc ? doc.entries.length : numbersOk ? Number(f.total) : 0;
-  const remaining = numbersOk ? Number(f.remaining) : 0;
-  const blanks = doc?.blanksStay ? doc.blanks : 0;
-  const inRange = remaining > blanks && remaining <= total;
-  result.total = total;
-  if (inRange) {
-    result.remaining = remaining;
-    result.pick = Number(BigInt("0x" + f.random) % BigInt(remaining)) + 1;
-  }
-  result.checks = {
-    format: numbersOk && MODES.includes(f.mode) && f.mode === result.mode && f.draw === number && (!chain || f.raffle === chain.raffle),
-    signature: sameAddress(signer, boxAddress),
-    list: doc ? !!f && f["list-sha256"] === (await sha256Hex(entriesBytes)) : null,
-    total: inRange && f.total === String(total),
-    pick: inRange && f.pick === String(result.pick),
-  };
-  if (Object.values(result.checks).includes(false)) return result;
-  if (!doc) {
-    result.ok = true; // nothing wrong so far; the list and the chain have to wait
-    return result;
-  }
-
-  const drawNumber = (d) => {
-    const n = parseMessage(d.message)?.draw;
-    return n !== undefined && DECIMAL.test(n) ? BigInt(n) : -1n; // unreadable: replay() below fails it
-  };
-  const published = chain?.draws || [];
-  const earlier = published.filter((d) => drawNumber(d) < BigInt(number));
-  const notEarlier = published.filter((d) => drawNumber(d) >= BigInt(number));
-  const before = await replay({ entriesBytes, chain: { raffle: f.raffle, draws: earlier }, boxAddress, verifyMessage });
-  const expectedPrev = earlier.length ? await sha256Hex(earlier[earlier.length - 1].message) : "none";
-
-  if (f.prev !== expectedPrev && f.prev !== "none" && !notEarlier.length && before.allOk) {
-    // This draw follows one that isn't published. Fine, if the missing draws can explain `remaining`:
-    // each one takes an entry out, except for blanks that go back in.
-    const left = before.left.length;
-    if (doc.blanksStay ? left >= remaining : left > remaining) {
-      result.ok = true;
-      if (doc.blanksStay) guessFromBag(result);
-      return result;
-    }
-  }
-  // if this draw number is published, it must be this very draw
-  const same = notEarlier.every((d) => drawNumber(d) !== BigInt(number) || d.message === message);
-  result.chain = { remaining: before.left.length === remaining && before.allOk, prev: f.prev === expectedPrev && same };
-  result.ok = result.chain.remaining && result.chain.prev;
-  if (result.ok) {
-    result.left = before.left;
-    result.entry = before.left[result.pick - 1];
-  }
-  return result;
-}
-
-/**
- * What a pull must be, without knowing the earlier ones. Blanks are always last in the bag, so it is
- * clear whether this is a blank. For a prize: with m prizes gone, the pick-th item left was between
- * place pick and place pick + m in the full bag. If those all have the same name, that's the prize.
- */
-function guessFromBag(result) {
-  const { doc, pick, remaining, total } = result;
-  if (pick > remaining - doc.blanks) {
-    result.entry = doc.entries[total - 1];
-    return;
-  }
-  result.isPrize = true;
-  const prizes = doc.entries.slice(0, total - doc.blanks);
-  const candidates = prizes.slice(pick - 1, pick + (total - remaining));
-  if (candidates.every((e) => e.name === candidates[0].name)) result.entry = candidates[0];
+/** The names in a list file saved by the draw page, if its SHA-256 is `hash`; else null. */
+export async function namesFromFile(bytes, hash) {
+  if (toHex(await sha256(bytes)) !== hash) return null;
+  return JSON.parse(new TextDecoder().decode(bytes)).entries.map((e) => e.name);
 }

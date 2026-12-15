@@ -3,101 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#0d0f14">
-  <meta name="description" content="A raffle box anyone can check: every draw is random, signed and chained.">
-  <title>Dabao Raffle Box</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#070b18">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="js/home.js"></script>
+  <script src="vendor/ethers.umd.min.js" defer></script>
+  <script src="vendor/qrcode.js" defer></script>
+  <script type="module" src="js/draw.js"></script>
+  <title>Dabao Raffle</title>
 </head>
 <body>
+<header><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club"></header>
 <main>
-  <div class="hero-emoji" aria-hidden="true">🎟️</div>
-  <h1>Dabao Raffle Box</h1>
-  <p class="lead">A raffle you don't have to take on trust. A tiny box draws every pick from its hardware random number generator,
-    signs it, and chains it to the draw before. Anyone can check every step on their phone.</p>
+  <section id="intro">
+    <h1>A raffle you can check</h1>
+    <p class="lead">A Dabao board picks the winner and signs the result. Scan the code to verify it on your phone.</p>
+  </section>
+  <p id="box" class="box" role="status"><span id="box-text">Looking for the Dabao…</span> <button id="connect" type="button" class="secondary" hidden>Connect Dabao</button></p>
+  <p id="error" class="error" role="alert" hidden></p>
 
-  <h2>Raffles</h2>
-  <ul class="raffle-list" id="raffles"><li class="muted">Loading…</li></ul>
+  <form id="setup" class="card" hidden>
+    <label for="name">Raffle name</label>
+    <input id="name" maxlength="64" required autocomplete="off" placeholder="Friday raffle">
+    <fieldset>
+      <legend>What do you want to draw?</legend>
+      <label class="choice"><input type="radio" name="mode" value="winners" checked> Winners</label>
+      <label class="choice"><input type="radio" name="mode" value="prize-bag"> Prizes from a bag</label>
+    </fieldset>
+    <div id="winners-fields">
+      <label for="names">Participants, one per line</label>
+      <textarea id="names" rows="8" spellcheck="false"></textarea>
+      <p class="row">
+        <label class="button secondary" for="csv">Import CSV</label>
+        <input id="csv" type="file" accept=".csv,.tsv,.txt,text/csv" class="visually-hidden">
+        <select id="column" aria-label="Column with the names" hidden></select>
+        <span id="count" class="muted"></span>
+      </p>
+      <p class="small muted">Only the winners’ names go into the verify link, not this list.</p>
+      <label for="places">Number of winners</label>
+      <input id="places" type="number" min="1" value="3" required>
+    </div>
+    <div id="bag-fields" hidden>
+      <label for="prizes">Prizes, one per line, such as “3 T-shirt”</label>
+      <textarea id="prizes" rows="5" spellcheck="false"></textarea>
+      <label for="blanks">Blanks (a drawn blank goes back in)</label>
+      <input id="blanks" type="number" min="0" value="0" required>
+    </div>
+    <button type="submit">Start raffle</button>
+  </form>
 
-  <h2>How it works</h2>
+  <section id="live" hidden>
+    <h1 id="live-name"></h1>
+    <p id="progress" class="muted"></p>
+    <div class="card stage">
+      <div class="result" aria-live="polite">
+        <p id="label" class="muted"></p>
+        <p id="winner" class="big"></p>
+        <p id="signed" class="ok" hidden></p>
+      </div>
+      <div id="qr-box" hidden>
+        <a id="qr" target="_blank" rel="noopener" aria-label="Open the verify page"></a>
+        <p class="small muted" id="qr-text">Scan to verify</p>
+      </div>
+    </div>
+    <p class="row">
+      <button id="draw" type="button">Draw</button>
+      <button id="copy" type="button" class="secondary" hidden>Copy verify link</button>
+      <button id="save" type="button" class="secondary" hidden>Save list file</button>
+      <button id="reset" type="button" class="secondary">New raffle</button>
+    </p>
+    <ol id="list" class="winners"></ol>
+  </section>
 
-  <div class="card">
-    <h3>1. The list is fixed first</h3>
-    <p>Before anything is drawn, the list of entries is frozen into a fixed form and gets a SHA-256 fingerprint.
-      Every draw quotes that fingerprint. If a single letter of the list changed afterwards, no draw would match it
-      any more. Some raffles publish the list here before drawing, others only with the results.</p>
-  </div>
-
-  <div class="card">
-    <h3>2. The box draws at random</h3>
-    <p>The box is a Dabao board running open-source firmware on
-      <a href="https://github.com/betrusted-io/xous-core">Xous</a>. For each draw it takes 32 bytes from the chip's hardware random number generator, mixed with the
-      kernel's hardware entropy pool through SHA-256. Then:</p>
-    <pre>pick = (random mod remaining) + 1</pre>
-    <p>The pick-th entry still left in the list, in list order, is drawn. The random number is part of the signed
-      result, so you can redo this sum yourself.</p>
-  </div>
-
-  <div class="card">
-    <h3>3. Every draw is signed</h3>
-    <p>The box signs a short text with its own key (an Ethereum key, signed as an EIP-191 message). It can't sign
-      anything else: the firmware only signs draws it wrote itself. The signed text looks like this:</p>
-    <pre>Dabao Raffle Box v1
-mode: winners
-raffle: TBC Sponsor Night
-list-sha256: &lt;64 hex&gt;
-total: 42
-remaining: 41
-prev: &lt;SHA-256 of the previous signed text, or none&gt;
-draw: 7
-random: &lt;64 hex&gt;
-pick: 17</pre>
-  </div>
-
-  <div class="card">
-    <h3>4. Draws are chained</h3>
-    <p>Each draw includes the SHA-256 of the draw before it (<code>prev</code>), and the box counts every draw it
-      ever makes (<code>draw</code>) in storage that survives a restart. A draw can't be quietly redone, dropped from
-      the middle or put in another order without breaking the chain. Draw numbers are shared by all raffles, so a
-      raffle doesn't have to start at 1.</p>
-  </div>
-
-  <h2>Two kinds of raffle</h2>
-  <div class="card">
-    <h3>🏆 Winners</h3>
-    <p>The entries are people (display names from a sign-up form). Each draw picks one winner, who is then out of
-      the list for the next draw.</p>
-  </div>
-  <div class="card">
-    <h3>🎒 Prize bag</h3>
-    <p>The entries are prizes, plus some "Blank" slips. A pulled prize is out of the bag; a blank goes back in. It
-      ends when no prizes are left. (In some raffles blanks leave the bag too.)</p>
-  </div>
-
-  <h2>The box</h2>
-  <div class="card">
-    <p>Every draw must be signed by this address:</p>
-    <p class="mono" id="box-address">Loading…</p>
-    <p class="small muted">The address comes from this site's <a href="box.json">box.json</a>. Whoever runs the
-      site could change it, so it is worth noting down the address at the first raffle you watch.</p>
-    <p>Before the box was opened for development, its factory state was checked on the serial console:
-      <a href="audit-before-devmode.txt">factory audit log</a>.</p>
-  </div>
-
-  <h2>What this can't prove</h2>
-  <div class="card">
-    <ul>
-      <li>That the box is the only one with this key: the key is created inside the box and never leaves it, but
-        you have to trust the firmware for that.</li>
-      <li>That no draws were made and thrown away at the end of a raffle: draws after the last published one leave
-        no trace here. Watching draws live, and the draw numbers, make that visible.</li>
-      <li>That the list is fair: it only proves the list didn't change after the first draw. If the list is
-        published only with the results, note its fingerprint when it is shown before the first draw.</li>
-    </ul>
-    <p class="small muted">Source code: <a href="https://github.com/Darsolon/dabao-raffle">github.com/Darsolon/dabao-raffle</a></p>
-  </div>
+  <section class="why">
+    <h2>Why an open chip?</h2>
+    <p>Most raffles ask you to trust someone’s computer. Here, the random number comes from the hardware random number generator in a <a href="https://github.com/baochip/baochip-1x">Baochip-1x</a>, and the same chip signs the result. The <a href="https://github.com/baochip/baochip-1x/tree/main/rtl/modules/crypto_trng/rtl">generator’s design source (RTL)</a> is public, and so is <a href="https://github.com/Darsolon/dabao-raffle/tree/main/raffle-app">our firmware</a>. You can inspect where the randomness comes from instead of taking our word for it.</p>
+    <p class="small muted">The chip is mostly open: its bus fabric, USB interface and analog blocks are not.</p>
+  </section>
 </main>
 </body>
 </html>
