@@ -7,9 +7,9 @@ import { $, boxAddress, el, prizeLines, shortAddress, verifyMessage } from "./do
 import { closeSignup, deleteSignup, listSignups, openSignup, signupAvailable } from "./signup-api.js";
 
 const STORE = "dabao-raffle"; // the raffle in progress survives a reload
-const DRAFT = "dabao-raffle-signup"; // an open signup survives a reload too
-const CLOSED = "dabao-raffle-closed"; // a closed one can be opened again until the raffle starts
-const FORM = "dabao-raffle-form"; // and so does what the host typed
+const FORM = "dabao-raffle-form"; // so does what the host typed
+const DRAFT = "dabao-raffle-signup"; // and an open signup
+const CLOSED = "dabao-raffle-closed"; // a closed signup can be opened again until the raffle starts
 const POLL_MS = 2000;
 const MAX_QR = 2900; // longest link a QR code can hold, about
 const DRAW_CHARS = 135; // what one more draw adds to the link
@@ -54,7 +54,7 @@ function showBox(text, state = "") {
   $("box-text").textContent = text;
   $("box").className = `box ${state}`;
   $("connect").hidden = !supported() || !!box;
-  $("draw").disabled = !box || busy;
+  $("draw").disabled = !box;
 }
 
 async function useBox(candidate) {
@@ -268,14 +268,13 @@ async function start(event) {
     showError(e, "start");
   }
   busy = false;
-  $("draw").disabled = !box;
   if (game) {
     scrollTo(0, 0);
     focusStage();
   }
 }
 
-/** Keep the keyboard on the draw button, also after it was disabled for a moment. */
+/** Put the keyboard on the draw button, or on the heading if there is nothing to press. */
 function focusStage() {
   const button = $("draw");
   (button.hidden || button.disabled ? $("live-name") : button).focus({ preventScroll: true });
@@ -305,7 +304,7 @@ function formProblem() {
 
 async function startRaffle() {
   showError(null);
-  // Check before signup closes: it can't be reopened. Then again, with the last names in.
+  // Check before signup closes, so a mistake doesn't end it. Then again, with the last names in.
   if (formProblem() || !(await endSignup()) || formProblem()) return;
   const closed = JSON.parse(localStorage.getItem(CLOSED));
   if (closed) deleteSignup(closed.key).catch(() => {}); // the names are here now; leftovers go after 2 days
@@ -363,7 +362,8 @@ async function onDraw() {
   const extra = game.places !== null && game.draws.length >= game.places;
   if (extra && !confirm("Draw one more winner, for example if someone isn’t here? The draw is signed and can’t be taken back.")) return;
   busy = true;
-  $("draw").disabled = $("reset").disabled = $("edit-raffle").disabled = true;
+  $("draw").setAttribute("aria-disabled", "true"); // not `disabled`: that would lose the keyboard focus
+  $("reset").disabled = $("edit-raffle").disabled = true;
   showError(null);
   $("announce").textContent = "";
   let drawn = false;
@@ -383,9 +383,9 @@ async function onDraw() {
   }
   busy = false;
   $("reset").disabled = $("edit-raffle").disabled = false;
-  $("draw").disabled = !box;
+  $("draw").removeAttribute("aria-disabled");
   await render();
-  focusStage();
+  if (document.activeElement === document.body || $("draw").hidden) focusStage();
   if (!drawn) return;
   $("announce").textContent = `${$("label").textContent}: ${$("winner").textContent}`;
   for (const part of [$("winner"), $("signed"), $("qr-box")]) {
@@ -412,7 +412,8 @@ async function roll(names) {
 function showView() {
   const view = game ? "live" : signup && joining ? "join" : "setup";
   document.body.dataset.view = view;
-  $("intro").hidden = $("setup").hidden = $("why").hidden = view !== "setup";
+  $("intro").hidden = $("why").hidden = view !== "setup";
+  $("setup").hidden = view !== "setup" || !supported(); // no form where nothing can be drawn
   $("signup").hidden = view !== "join";
   $("live").hidden = view !== "live";
   if (signup) $("signup-name").textContent = signup.title;
@@ -545,7 +546,7 @@ async function editRaffle() {
 function newRaffle() {
   const { raffle, draws } = game;
   const names = raffle.mode === "winners";
-  const kept = names ? "Copy the verify link and save the list file first: without the file, nobody can check the winners' names later." : "Copy the verify link first if you still need it.";
+  const kept = names ? "Copy the verify link and save the list file first: without the file, nobody can check the winners’ names later." : "Copy the verify link first if you still need it.";
   const question = draws.length
     ? `Start a new raffle? This one is deleted here. ${kept}`
     : `Start a new raffle? ${names ? "The list of names" : "This raffle"} is deleted. To change it instead, choose “${names ? "Edit list" : "Edit prizes"}”.`;
