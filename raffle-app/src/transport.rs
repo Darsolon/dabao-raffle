@@ -73,6 +73,13 @@ pub fn serve(mut app: impl Handler) -> ! {
     }
 }
 
+/// Pause after each HID report. `hid_send` returns once a report is queued, not
+/// sent, and when the USB driver's buffer wraps around, two reports in a row
+/// share a slot: without the pause, the second one can overwrite the first. The
+/// host collects a report every 5 ms at most.
+#[cfg(target_os = "xous")]
+const REPORT_GAP: std::time::Duration = std::time::Duration::from_millis(20);
+
 #[cfg(target_os = "xous")]
 pub fn serve(mut app: impl Handler) -> ! {
     use protocol::{Assembled, Reassembler};
@@ -97,6 +104,7 @@ pub fn serve(mut app: impl Handler) -> ! {
                 log::warn!("HID send: {:?}", e);
                 break;
             }
+            std::thread::sleep(REPORT_GAP);
         }
     }
 }
