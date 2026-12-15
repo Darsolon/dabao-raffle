@@ -123,11 +123,35 @@ def test_a_drawn_blank_goes_back_into_the_bag() -> None:
 
 def test_link_keeps_the_participants_private() -> None:
     entries = [{"id": i, "name": n} for i, n in enumerate(["Ann", "Bob", "Cem", "Dana"], start=1)]
-    record = {"draw": 1, "message": MESSAGE, "signature": "0x" + SIGNATURE.hex(), "entry": entries[3]}
+    record = {"draw": 1, "message": MESSAGE, "signature": "0x" + SIGNATURE.hex(), "entry": entries[3], "address": BOX}
     chain = {"raffle": "TBC Sponsor Night", "list_sha256": LIST, "draws": [record]}
     data = raffle.draw_url(chain, {"mode": "winners", "entries": entries}).removeprefix(raffle.SITE + "/verify.html#")
     raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
     size = int.from_bytes(raw[2:5], "big")
     body = zlib.decompress(raw[5 : 5 + size], -15) if raw[1] else raw[5 : 5 + size]
-    assert json.loads(body) == {"n": "TBC Sponsor Night", "h": LIST, "t": 4, "w": ["Dana"]}
+    assert json.loads(body) == {"n": "TBC Sponsor Night", "h": LIST, "t": 4, "w": ["Dana"], "a": BOX[2:].lower()}
     assert raw[-65:] == SIGNATURE and len(raw) == 5 + size + 101
+
+
+@pytest.mark.parametrize("address", [BOX, "0x" + "11" * 20])
+def test_a_raffle_stays_with_its_first_box(address: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Any box can start a raffle, not only the one in docs/box.json. Later draws must come from the same one."""
+    asked: list[str] = []
+
+    class Box:
+        def close(self) -> None:
+            pass
+
+    def fake_draw(box: Box, mode: str, chain: dict, total: int, left: list[dict], box_address: str) -> dict:
+        asked.append(box_address)
+        return {"draw": 2, "pick": 1, "remaining": 1, "entry": left[0], "message": MESSAGE, "signature": "0x" + SIGNATURE.hex(), "address": box_address}
+
+    monkeypatch.setattr(raffle, "RAFFLES", tmp_path)
+    monkeypatch.setattr(raffle, "open_box", lambda emu: Box())
+    monkeypatch.setattr(raffle, "get_address", lambda box: (address, b""))
+    monkeypatch.setattr(raffle, "request_draw", fake_draw)
+    raffle.start_raffle("Own box", {"mode": "winners", "entries": [{"id": 1, "name": "Ann"}, {"id": 2, "name": "Bob"}]})
+    assert raffle.main(["draw", "own-box"]) == 0
+    monkeypatch.setattr(raffle, "get_address", lambda box: ("0x" + "22" * 20, b""))  # another box is plugged in
+    assert raffle.main(["draw", "own-box"]) == 0
+    assert asked == [address, address]

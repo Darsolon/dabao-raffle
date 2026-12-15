@@ -1,6 +1,6 @@
 // The draw page: set up a raffle, let the Dabao draw, show the QR code. The random number and the
 // signature come from the Dabao; this page only asks for them and checks the reply.
-import { BLANK, MAX_ENTRIES, drawText, encodeLink, fromHex, listBytes, listItems, parseText, pickOf, prizeSummary, problemWith, replay, sha256, toHex } from "./core.js";
+import { BLANK, MAX_ENTRIES, drawText, encodeLink, fromHex, listBytes, listItems, parseText, pickOf, prizeSummary, problemWith, replay, sameAddress, sha256, toHex } from "./core.js";
 import { cleanNames, decodeText, nameColumn, parseCsv } from "./csv.js";
 import { Dabao, supported } from "./dabao.js";
 import { $, boxAddress, drawNumber, el, prizeLines, shortAddress, verifyMessage } from "./dom.js";
@@ -17,9 +17,10 @@ const MAX_SIGNUPS = 500; // the limit in supabase/schema.sql
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let expected = null; // the address draws must be signed by
-let box = null; // the connected Dabao
-let game = null; // {raffle, places, draws, parts: a long prize bag's earlier parts, [{raffle, draws, items}]}
+let official = null; // the address of the official demo box, from box.json
+let box = null; // the connected Dabao: the official one or any other
+let address = null; // its address
+let game = null; // {raffle, places, draws, signer: the address of the Dabao that made the draws, parts: a long prize bag's earlier parts, [{raffle, draws, items}]}
 let busy = false;
 let csvRows = null; // the imported file, until the host edits the list
 let csvBefore = ""; // the list before the import
@@ -62,12 +63,12 @@ async function useBox(candidate) {
   if (!candidate) return showBox(`Dabao not connected. ${CONNECT_STEPS}`);
   showBox("Connecting…");
   try {
-    const address = await candidate.address();
-    if (address.toLowerCase() !== expected.toLowerCase()) {
-      return showBox(`This is another Dabao (${shortAddress(address)}). Its draws wouldn’t verify here.`, "bad");
+    const found = await candidate.address();
+    if (game?.signer && !sameAddress(found, game.signer)) { // one raffle, one Dabao: its draws are a chain
+      return showBox(`This is another Dabao (${shortAddress(found)}). Connect ${shortAddress(game.signer)}, which started this raffle, or start a new raffle.`, "bad");
     }
-    box = candidate;
-    showBox(`Dabao connected · ${shortAddress(address)}`, "ok");
+    [box, address] = [candidate, found];
+    showBox(`Dabao connected · ${shortAddress(address)}${sameAddress(address, official) ? "" : " · not the official demo box"}`, "ok");
   } catch (e) {
     showBox(`Dabao not connected. ${CONNECT_STEPS}`);
     showError(e);
@@ -113,7 +114,7 @@ function showCapacity() {
   // a blank goes back in: with k prizes left, it takes (k + blanks) / k draws on average to get one
   if (bag) for (let k = Math.min(amount, MAX_ENTRIES); k > 0; k--) draws += blanks / k;
   const listed = bag ? new TextEncoder().encode(JSON.stringify(prizes.map((p) => [p.name, p.amount]))).length : 0;
-  const room = (MAX_QR - new URL("verify.html#", location.href).href.length) * 0.75 - 150 - listed;
+  const room = (MAX_QR - new URL("verify.html#", location.href).href.length) * 0.75 - 185 - listed;
   const most = Math.max(0, Math.floor(room / (bag ? 101 : 101 + 20))); // a winner's name takes about 20 bytes
   $("capacity").className = bag ? "muted" : "warn"; // a prize bag goes on in parts by itself
   $("capacity").hidden = draws <= most;
@@ -318,12 +319,12 @@ async function startRaffle() {
 
 // ------------------------------------------------------------------------------------------- drawing
 const save = () => localStorage.setItem(STORE, JSON.stringify(game));
-const check = ({ raffle, draws } = game) => replay(raffle, draws, expected, verifyMessage);
+const check = ({ raffle, draws, signer } = game) => replay(raffle, draws, signer, verifyMessage);
 
 /** A long prize bag goes on as a new raffle, "part 2", with what is left, before the verify code runs out
  * of room. Returns the game the next draw belongs to: this one, or the new part. */
 async function partForNextDraw() {
-  const { raffle, draws, parts = [] } = game;
+  const { raffle, draws, signer, parts = [] } = game;
   if (raffle.mode !== "prize-bag" || !draws.length) return game;
   const state = await check();
   if ((await verifyLink(game, state)).length + DRAW_CHARS <= MAX_QR) return game;
@@ -331,14 +332,14 @@ async function partForNextDraw() {
   const first = [...(parts[0]?.raffle ?? raffle).name].slice(0, 64 - suffix.length).join("").trimEnd();
   const prizes = prizeSummary(raffle, state.results).map(({ name, amount, picked }) => ({ name, amount: amount - picked }));
   const rest = { name: first + suffix, mode: raffle.mode, prizes: prizes.filter((p) => p.amount), blanks: raffle.blanks };
-  const next = { raffle: rest, places: null, draws: [], parts: [...parts, { raffle, draws, items: state.results.map((r) => r.item) }] };
+  const next = { raffle: rest, places: null, draws: [], signer, parts: [...parts, { raffle, draws, items: state.results.map((r) => r.item) }] };
   const fits = (await verifyLink(next, null)).length + DRAW_CHARS <= MAX_QR;
   return fits ? next : game; // a list too long for any code: a new part wouldn't help
 }
 
 async function drawOnce() {
   const target = await partForNextDraw();
-  const { raffle } = target;
+  const { raffle, signer = address } = target; // the first draw decides which Dabao this raffle belongs to
   const before = await check(target);
   const [total, remaining] = [before.total, before.left.length];
   const request = { mode: raffle.mode, name: raffle.name, total, remaining };
@@ -352,8 +353,8 @@ async function drawOnce() {
   const want = good && drawText({ ...request, hash: before.hash, prev: before.prev ?? "none", draw, random, pick: pickOf(random, remaining) });
   if (!good || reply.message !== want) throw new Error("The Dabao’s reply doesn’t match this raffle. Nothing was saved.");
   const draws = [...target.draws, { draw, random, signature: `0x${toHex(reply.signature)}` }];
-  if (!(await check({ raffle, draws })).ok) throw new Error("The signature isn’t by this Dabao. Nothing was saved.");
-  game = { ...target, draws }; // a new part only counts once its first draw is in
+  if (!(await check({ raffle, draws, signer })).ok) throw new Error("The signature isn’t by this Dabao. Nothing was saved.");
+  game = { ...target, draws, signer }; // a new part only counts once its first draw is in
   save();
 }
 
@@ -440,9 +441,9 @@ function showCode(link, text) {
   $("qr-text").textContent = text;
 }
 
-async function verifyLink({ raffle, draws }, state) {
+async function verifyLink({ raffle, draws, signer }, state) {
   const base = new URL("verify.html", location.href).href.split("#")[0];
-  return `${base}#${await encodeLink(raffle, draws, state)}`;
+  return `${base}#${await encodeLink(raffle, draws, state, signer)}`;
 }
 
 function qrSvg(text) {
@@ -465,7 +466,7 @@ async function render() {
   showView();
   if (!game) return showFields();
 
-  const { raffle, places, draws, parts = [] } = game;
+  const { raffle, places, draws, signer, parts = [] } = game;
   const whole = parts[0]?.raffle ?? raffle; // a prize bag's counts are for all its parts together
   const earlier = parts.flatMap((part) => part.items.map((item) => ({ item })));
   const bag = raffle.mode === "prize-bag";
@@ -504,7 +505,7 @@ async function render() {
   $("copy").textContent = copyText;
   const fits = link.length <= MAX_QR;
   $("copy").onclick = async () => {
-    const older = await Promise.all(parts.map((part) => verifyLink(part, null)));
+    const older = await Promise.all(parts.map((part) => verifyLink({ ...part, signer }, null)));
     const text = [...older, link].join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -558,12 +559,16 @@ function newRaffle() {
   localStorage.removeItem(STORE);
   showError(null);
   render();
+  if (!box && supported()) Dabao.remembered().then(useBox); // it may have been the wrong one for the last raffle
 }
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved && !problemWith(saved.raffle) && Array.isArray(saved.draws)) game = saved;
+    if (saved && !problemWith(saved.raffle) && Array.isArray(saved.draws)) {
+      game = saved;
+      if (game.draws.length) game.signer ??= official; // saved before other Dabaos were allowed
+    }
   } catch {
     // unreadable: start fresh
   }
@@ -640,7 +645,7 @@ async function main() {
     }
   });
 
-  expected = await boxAddress();
+  official = await boxAddress();
   load();
   await render();
   showSignup();

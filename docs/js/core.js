@@ -16,7 +16,7 @@ const utf8 = new TextEncoder();
 
 export const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 export const fromHex = (hex) => Uint8Array.from(hex.replace(/^0x/, "").match(/../g) ?? [], (h) => parseInt(h, 16));
-const sameAddress = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+export const sameAddress = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 export async function sha256(data) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", typeof data === "string" ? utf8.encode(data) : data));
@@ -139,11 +139,14 @@ async function pipe(bytes, stream) {
 /**
  * Everything needed to check the draws, as text for a link. Participants stay private: of their list,
  * only its hash, its length and the winners' names go in. `state` is what replay() returned.
+ * `signer` is the address of the Dabao that signed. It has to be in the link: a changed text still yields
+ * some address, so without knowing which one to expect, a changed draw would look like another Dabao's.
  */
-export async function encodeLink(raffle, draws, state) {
+export async function encodeLink(raffle, draws, state, signer) {
   let meta;
   if (raffle.mode === "winners") meta = { n: raffle.name, h: state.hash, t: state.total, w: state.results.map((r) => r.item) };
   else meta = { n: raffle.name, p: raffle.prizes.map((p) => [p.name, p.amount]), b: raffle.blanks };
+  if (signer) meta.a = signer.slice(2).toLowerCase();
   let body = utf8.encode(JSON.stringify(meta));
   let flags = 0;
   const deflated = await pipe(body, new CompressionStream("deflate-raw"));
@@ -162,7 +165,8 @@ export async function encodeLink(raffle, draws, state) {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-/** The other way round: {raffle, draws, claimed}. Throws if the link is damaged.
+/** The other way round: {raffle, draws, claimed, signer}. Throws if the link is damaged.
+ * signer: the address the draws should be signed by; null in links from before 15 December 2026.
  * claimed: the winners' names in the link. The Dabao signs positions, so only the list confirms names. */
 export async function decodeLink(data) {
   const binary = atob(data.replaceAll("-", "+").replaceAll("_", "/"));
@@ -184,16 +188,19 @@ export async function decodeLink(data) {
     });
   }
 
+  if (meta.a !== undefined && !/^[0-9a-f]{40}$/.test(meta.a)) throw new Error("bad address in link");
+  const signer = meta.a ? `0x${meta.a}` : null;
+
   if (meta.h !== undefined) {
     const good = /^[0-9a-f]{64}$/.test(meta.h) && Number.isInteger(meta.t) && meta.t >= 1 && meta.t <= MAX_ENTRIES;
     const claimed = Array.isArray(meta.w) && meta.w.length === draws.length ? meta.w.map(String) : null;
     if (!good || !claimed || problemWith({ name: meta.n, mode: "winners", names: ["x"] })) throw new Error("bad raffle in link");
-    return { raffle: { name: meta.n, mode: "winners", hash: meta.h, total: meta.t }, draws, claimed };
+    return { raffle: { name: meta.n, mode: "winners", hash: meta.h, total: meta.t }, draws, claimed, signer };
   }
   const raffle = { name: meta.n, mode: "prize-bag", prizes: (meta.p ?? []).map(([name, amount]) => ({ name, amount })), blanks: meta.b };
   const problem = problemWith(raffle);
   if (problem) throw new Error(problem);
-  return { raffle, draws, claimed: null };
+  return { raffle, draws, claimed: null, signer };
 }
 
 /** The names in a list file saved by the draw page, if its SHA-256 is `hash`; else null. */

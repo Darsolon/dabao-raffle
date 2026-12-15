@@ -21,8 +21,13 @@ analog blocks are not.
    signs all of it together with the hash of the previous draw (EIP-191).
 3. The page shows a QR code at once. The link holds the draws, the signatures, the winners' names and
    positions, and the list's hash. The other names stay private.
-4. The verify page rebuilds the signed texts in the phone's browser and checks that the board in
-   [`docs/box.json`](docs/box.json) signed them. It needs no backend.
+4. The verify page rebuilds the signed texts in the phone's browser and checks them against the address of the
+   board that signed, which is in the link. It needs no backend.
+
+**Which board:** any Dabao with our firmware works. The verify page shows the address that signed, and whether
+it is our official demo box, the one in [`docs/box.json`](docs/box.json). For any other address, the signature
+shows that nothing was changed, but not that the key is in a Dabao: compare the address with the one the draw
+page shows for that board.
 
 **What the signature covers:** the winner's number on the list, not the name. To check the name as well, open
 the list file ("Save list file" on the draw page) on the verify page; its hash must match. If a draw number is
@@ -59,12 +64,35 @@ python host/raffle.py import names.csv --raffle "Friday raffle"
 python host/raffle.py draw friday-raffle
 ```
 
-## Build the firmware
+## Run it on your own Dabao
 
-Check out btchip's [xous-core](https://github.com/btchip/xous-core) and
-[ethereum-app](https://github.com/btchip/ethereum-app) (branch `devcon8-workshop`) next to this repository,
-then run `raffle-app/build.sh image`. Plug the board in and copy `loader.uf2`, `xous.uf2` and `apps.uf2` to
-the `BAOCHIP` drive. Details and the USB protocol: [`raffle-app/`](raffle-app).
+> [!WARNING]
+> **Flashing this firmware can't be undone.** It is signed with the public developer key. The first time it
+> starts, the chip **erases its factory secrets and switches to developer mode for good**
+> ([boot chain](https://github.com/btchip/xous-core/blob/devcon8-workshop/bao1x-boot/BOOTCHAIN.md)). Flashing
+> the original firmware again doesn't bring them back. In developer mode, anyone who gets hold of the board can
+> also flash code that reads its raffle key. Don't use a board whose factory secrets you still need.
+
+1. Install [Rust](https://rustup.rs), then get the sources next to each other and build the image:
+
+   ```sh
+   git clone https://github.com/Darsolon/dabao-raffle
+   git clone -b devcon8-workshop https://github.com/btchip/xous-core
+   git clone -b devcon8-workshop https://github.com/btchip/ethereum-app
+   (cd xous-core && cargo xtask install-toolkit)   # the Rust target for Xous
+   dabao-raffle/raffle-app/build.sh image
+   ```
+
+2. Plug the board in. It shows up as a drive called `BAOCHIP`. If it doesn't, hold PROG while plugging it in.
+3. Copy `loader.uf2`, `xous.uf2` and `apps.uf2` from `xous-core/target/riscv32imac-unknown-xous-elf/release/`
+   to the drive, and eject it.
+4. Press PROG. On the first start the board makes its own signing key and keeps it across restarts.
+5. Open the [live page](https://darsolon.github.io/dabao-raffle/) in Chrome or Edge, click *Connect Dabao* and
+   draw. The verify page shows "Signed by Dabao 0x…" with your board's address and says that it isn't the
+   official demo box. You don't need to change `docs/box.json`.
+
+If the board ran btchip's `eth-burner` before, our app doesn't start, because it won't overwrite that key.
+Details and the USB protocol: [`raffle-app/`](raffle-app).
 
 ## Credits
 

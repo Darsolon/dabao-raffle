@@ -4,7 +4,7 @@
     raffle.py import FORM.csv --raffle "Friday raffle"             winners: names from a form export
     raffle.py bag PRIZES.txt --raffle "Friday bag" --blanks 10     prize bag: one prize per line
     raffle.py draw SLUG [--count K] [--emu]                        draw, check, print the verify QR code
-    raffle.py address [--emu]                                      write the box's address to docs/box.json
+    raffle.py address [--emu]                                      make this box the official one (docs/box.json)
 
 SLUG comes from the raffle name ("Friday raffle" -> "friday-raffle"). Raffles are kept in host/data/SLUG/,
 which is never committed. --emu talks to the emulator over TCP (127.0.0.1:7600, or $RAFFLE_BOX_PORT).
@@ -389,6 +389,7 @@ def draw_url(chain: dict, doc: dict) -> str:
     else:
         winners = [d["entry"]["name"] for d in draws]
         meta = {"n": chain["raffle"], "h": chain["list_sha256"], "t": len(doc["entries"]), "w": winners}
+    meta["a"] = draws[0]["address"][2:].lower()  # the box that signed, see encodeLink
     body = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode()
     deflate = zlib.compressobj(9, zlib.DEFLATED, -15)  # -15: raw deflate, no header
     packed = deflate.compress(body) + deflate.flush()
@@ -425,13 +426,13 @@ def check_reply(reply: dict, expected: dict[str, str], box_address: str, last_dr
     * the text is a v1 draw, and says what we asked for (`expected`);
     * the draw number went up since the last draw in draws.json;
     * pick = random mod remaining + 1;
-    * the signature is by the box's address from docs/box.json.
+    * the signature is by `box_address`, the one box that makes this raffle's draws.
     Returns the message's fields."""
     message, sig, address = reply.get("message"), reply.get("signature"), reply.get("address")
     if not (isinstance(message, str) and isinstance(sig, bytes) and isinstance(address, str)):
         raise VerifyError("the reply needs message (text), signature (bytes) and address (text)")
     if address.lower() != box_address.lower():
-        raise VerifyError(f"the reply comes from {address}, not the box in docs/box.json ({box_address})")
+        raise VerifyError(f"the reply comes from {address}, not the box of this raffle ({box_address})")
 
     fields = parse_message(message)
     for name, value in expected.items():
@@ -522,10 +523,14 @@ def cmd_draw(a: argparse.Namespace) -> None:
     bag = "prizes" in doc
     mode = "prize-bag" if bag else "winners"
     items = list_items(doc)
-    box_address = load_json(BOX_JSON)["address"]
+    official = load_json(BOX_JSON)["address"]
 
     box = open_box(a.emu)
     try:
+        # any box will do, but one raffle stays with the box that made its first draw
+        box_address = chain["draws"][0]["address"] if chain["draws"] else get_address(box)[0]
+        if box_address.lower() != official.lower():
+            print(f"note: {box_address} is not the official demo box; the verify page will say so")
         for _ in range(a.count):
             left = entries_left(items, chain["draws"], bag)
             if all(bag and e["name"] == BLANK for e in left):
@@ -560,8 +565,8 @@ def cmd_address(a: argparse.Namespace) -> None:
         old = load_json(BOX_JSON)["address"]
         if old.lower() != address.lower() and not a.force:
             raise RaffleError(
-                f"docs/box.json has another box ({old}); raffles drawn with it can only be checked against "
-                "that address. Use --force to replace it anyway."
+                f"docs/box.json has another box ({old}); the verify page would no longer call "
+                "it the official demo box. You don't need this to draw with your own box. Use --force to replace it anyway."
             )
     write_pretty(BOX_JSON, {"address": address, "path": SIGNING_PATH, "public_key": "0x" + public_key.hex()})
     print(f"box address: {address}\nwritten to {BOX_JSON.relative_to(REPO)}")
@@ -624,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--emu", action="store_true", help="use the emulator (TCP) instead of USB")
     p.set_defaults(run=cmd_draw)
 
-    p = sub.add_parser("address", help="fetch the box's signing address into docs/box.json")
+    p = sub.add_parser("address", help="make this box the official demo box (docs/box.json); not needed to draw")
     p.add_argument("--emu", action="store_true", help="use the emulator (TCP) instead of USB")
     p.add_argument("--force", action="store_true", help="replace a different address in docs/box.json")
     p.set_defaults(run=cmd_address)

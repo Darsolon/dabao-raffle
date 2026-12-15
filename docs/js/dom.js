@@ -11,7 +11,7 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-/** The address of the one Dabao whose signatures count. */
+/** The address of the official demo box. Other Dabaos work too, but the pages say that they are not this one. */
 export async function boxAddress() {
   const response = await fetch("box.json");
   // Without ethers no signature could be checked, and a good one would look forged.

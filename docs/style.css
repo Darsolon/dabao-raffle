@@ -117,9 +117,12 @@ form > button { margin-top: 24px; }
 .error { color: var(--bad); }
 
 /* Icons take the colour and the size of their text. */
-#signed::before, .cross::before, .warn::before { content: ""; flex: none; width: 1em; height: 1em; background: currentColor; mask: var(--check) center / contain no-repeat; }
+#signed::before, .check::before, .cross::before, .warn::before { content: ""; flex: none; width: 1em; height: 1em; background: currentColor; mask: var(--check) center / contain no-repeat; }
 #signed.bad::before, .cross::before { mask-image: var(--cross); }
 .cross { display: flex; align-items: center; gap: 12px; }
+.check { display: flex; align-items: center; gap: 8px; }
+.signer { margin-bottom: 4px; }
+.signer + p { margin-top: 4px; }
 .warn { display: flex; gap: 12px; }
 .warn::before { width: 1.25em; height: 1.5em; background: var(--warn); mask-image: var(--alert); }
 #signed { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 0.4em; }
