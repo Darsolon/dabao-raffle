@@ -74,12 +74,11 @@
             </p>
           </div>
           <div class="field">
-            <label for="add">Add a name</label>
-            <input id="add" maxlength="40" autocomplete="off" placeholder="Type a name and press Enter">
-          </div>
-          <div class="field">
-            <label for="names">All names, one per line</label>
-            <textarea id="names" rows="8" spellcheck="false"></textarea>
+            <div id="names-list" class="field">
+              <ol id="names-rows" class="rows" aria-labelledby="people"></ol>
+              <button id="names-add" type="button" class="add">Add person</button>
+              <textarea id="names" rows="12" spellcheck="false" aria-label="All names, one per line" hidden></textarea>
+            </div>
             <p id="count" class="mono small"></p>
           </div>
           <p class="small muted">Only the winners’ names go into the verify link, not this list. Save the list file after the first draw, so people can check the names too.</p>
@@ -89,9 +88,11 @@
           </div>
         </div>
         <div id="bag-fields" hidden>
-          <div class="field">
-            <label for="prizes">Prizes, one per line, such as “3 T-shirt”</label>
-            <textarea id="prizes" rows="5" spellcheck="false"></textarea>
+          <h2 id="bag">Prizes</h2>
+          <div id="prizes-list" class="field">
+            <ol id="prizes-rows" class="rows" aria-labelledby="bag"></ol>
+            <button id="prizes-add" type="button" class="add">Add prize</button>
+            <textarea id="prizes" rows="12" spellcheck="false" aria-label="Prizes, one per line, such as “3 T-shirt”" hidden></textarea>
           </div>
           <div class="field">
             <label for="blanks">Blanks (a drawn blank goes back in)</label>

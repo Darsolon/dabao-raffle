@@ -4,6 +4,7 @@ import { BLANK, MAX_ENTRIES, drawText, encodeLink, fromHex, listBytes, listItems
 import { cleanNames, decodeText, nameColumn, parseCsv } from "./csv.js";
 import { Dabao, supported } from "./dabao.js";
 import { $, boxAddress, drawNumberRow, el, prizeRows, receiptRow, shortAddress, ticketNumber, verifyMessage } from "./dom.js";
+import { rowEditor } from "./rows.js";
 import { closeSignup, deleteSignup, listSignups, openSignup, signupAvailable } from "./signup-api.js";
 
 const STORE = "dabao-raffle"; // the raffle in progress survives a reload
@@ -42,10 +43,11 @@ function showError(error, at = null) {
   note.textContent = error.message ?? String(error);
   note.hidden = false;
   if (!place) return;
-  if (place.matches("input, textarea")) {
-    place.setAttribute("aria-invalid", "true");
-    place.setAttribute("aria-describedby", "form-error");
-    place.focus({ preventScroll: true });
+  const field = place.matches("input") ? place : place.querySelector(".what");
+  if (field) {
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", "form-error");
+    field.focus({ preventScroll: true });
   }
   note.scrollIntoView({ block: "center" });
 }
@@ -84,6 +86,10 @@ async function useBox(candidate) {
 // ------------------------------------------------------------------------------------------- setup
 const mode = () => document.querySelector('input[name="mode"]:checked').value;
 const typedNames = () => cleanNames($("names").value.split("\n"));
+const editors = [
+  rowEditor("names", { label: "Person", placeholder: "Name, or paste a list", parse: (text) => cleanNames(text.split("\n")).map((name) => ({ name })) }),
+  rowEditor("prizes", { label: "Prize", placeholder: "For example, T-shirt", parse: parsePrizes, amounts: true }),
+];
 
 function showFields() {
   const bag = mode() === "prize-bag";
@@ -91,6 +97,7 @@ function showFields() {
   $("bag-fields").hidden = !bag;
   $("places").disabled = bag; // hidden fields must not block the form
   $("blanks").disabled = !bag;
+  for (const editor of editors) editor.show();
   const names = typedNames();
   const seen = new Set();
   const twice = names.filter((name) => seen.has(name.toLowerCase()) || !seen.add(name.toLowerCase()));
@@ -154,7 +161,7 @@ async function importCsv(file) {
   const found = rows.length ? nameColumn(rows[0]) : -1;
   if (rows.length < (found < 0 ? 1 : 2)) throw new Error("There are no names in this file. Choose another one.");
   csvRows = rows;
-  csvBefore = $("names").value.trimEnd();
+  csvBefore = typedNames().join("\n");
   $("heading").checked = found >= 0; // an unknown first row may be a person: keep it unless the host says so
   $("heading-row").hidden = false;
   $("csv-replace").hidden = !csvBefore;
@@ -166,7 +173,7 @@ async function importCsv(file) {
 
 function addNames(names) {
   const box = $("names");
-  const { selectionStart, selectionEnd } = box; // the host may be typing in there
+  const { selectionStart, selectionEnd } = box; // the host may be typing in there, if the list is long
   box.value = [box.value.trimEnd(), ...names].filter(Boolean).join("\n");
   box.setSelectionRange(selectionStart, selectionEnd);
   showFields();
@@ -306,7 +313,7 @@ function formProblem() {
   if (problem) {
     const onlyName = problemWith({ name: raffle.name, mode: "winners", names: ["x"] });
     const onlyBlanks = raffle.mode === "prize-bag" && problemWith({ ...raffle, blanks: 0 }) === null;
-    showError(problem, onlyName ? "name" : onlyBlanks ? "blanks" : raffle.mode === "winners" ? "names" : "prizes");
+    showError(problem, onlyName ? "name" : onlyBlanks ? "blanks" : raffle.mode === "winners" ? "names-list" : "prizes-list");
     return true;
   }
   const people = raffle.names?.length;
@@ -594,7 +601,7 @@ async function editRaffle() {
   localStorage.removeItem(STORE);
   showError(null);
   await render();
-  $(raffle.mode === "winners" ? "names" : "prizes").focus();
+  $(raffle.mode === "winners" ? "names-add" : "prizes-add").focus();
 }
 
 function newRaffle() {
@@ -654,13 +661,6 @@ async function main() {
     const [file] = $("csv").files;
     if (file) importCsv(file).catch((e) => showError(e, "csv-row"));
     $("csv").value = ""; // so the same file can be chosen again
-  });
-  $("add").addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.isComposing) return;
-    event.preventDefault(); // don't start the raffle
-    addNames(cleanNames([$("add").value]));
-    endCsv();
-    $("add").value = "";
   });
   $("open-signup").addEventListener("click", beginSignup);
   $("close-signup").addEventListener("click", async () => {
