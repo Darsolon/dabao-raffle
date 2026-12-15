@@ -29,5 +29,5 @@ __pycache__/
 # macOS Finder metadata
 .DS_Store
 
-# Dashboard data: names from sign-up forms, unpublished raffles
+# Raffles drawn with host/raffle.py: participant names
 host/data/

@@ -1,33 +1,16 @@
 #!/usr/bin/env python3
-"""Host tool for the Dabao Raffle Box.
+"""Command-line backup for the draw page: the same raffles and verify links, without a browser.
 
-A raffle goes through four steps:
+    raffle.py import FORM.csv --raffle "Friday raffle"             winners: names from a form export
+    raffle.py bag PRIZES.txt --raffle "Friday bag" --blanks 10     prize bag: one prize per line
+    raffle.py draw SLUG [--count K] [--emu]                        draw, check, print the verify QR code
+    raffle.py address [--emu]                                      write the box's address to docs/box.json
 
-    1. Make the list of entries (once per raffle):
-         raffle.py import FORM.csv --raffle "TBC Sponsor Night"            # winners: names from a form export
-         raffle.py bag PRIZES.txt --raffle "TBC Prize Bag" --blanks 10     # prize bag: one prize per line + blanks
-       Both write docs/raffles/SLUG/entries.json, where SLUG comes from the raffle name
-       ("TBC Sponsor Night" -> "tbc-sponsor-night").
+SLUG comes from the raffle name ("Friday raffle" -> "friday-raffle"). Raffles are kept in host/data/SLUG/,
+which is never committed. --emu talks to the emulator over TCP (127.0.0.1:7600, or $RAFFLE_BOX_PORT).
 
-    2. Freeze the list:
-         raffle.py close SLUG
-       This rewrites entries.json in a fixed ("canonical") form and prints its SHA-256. Push it to
-       GitHub BEFORE drawing: then everyone can see the list existed before any draw.
-
-    3. Draw:
-         raffle.py draw SLUG [--count K] [--emu]
-       Each draw asks the box for a signed pick, checks the reply here, and appends it to
-       docs/raffles/SLUG/draws.json. It prints a link (and QR code) that carries the signed draw itself,
-       so a phone can check it before draws.json is pushed. Only the first draw's name shows up before
-       a push: later picks count the entries still left, so the page needs the earlier draws.
-
-    Once per box: raffle.py address [--emu] writes the box's signing address to docs/box.json.
-
---emu talks to the emulator over TCP (127.0.0.1:7600, or $RAFFLE_BOX_PORT) instead of USB HID.
-
-Requirements: Python 3.9+, `pip install hidapi qrcode` (see requirements.txt). ethlib.py, next to this
-file, is a copy of ethereum-app/dabao-app-eth-burner/tools/ethlib.py: Keccak-256, secp256k1 public key
-recovery and EIP-191 hashing, all in plain Python.
+Requirements: Python 3.9+, `pip install -r requirements.txt`. ethlib.py, next to this file, is a copy of
+ethereum-app/dabao-app-eth-burner/tools/ethlib.py: Keccak-256, public key recovery and EIP-191 hashing.
 """
 from __future__ import annotations
 
@@ -43,8 +26,8 @@ import socket
 import struct
 import sys
 import unicodedata
-import webbrowser
-from datetime import datetime, timezone
+import zlib
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +39,7 @@ import ethlib  # noqa: E402
 # ------------------------------------------------------------------------------------------- settings
 REPO = HERE.parent  # the repository root (this file is in host/)
 DOCS = REPO / "docs"  # published by GitHub Pages
-RAFFLES = DOCS / "raffles"
+RAFFLES = HERE / "data"  # lists and draws, never committed
 BOX_JSON = DOCS / "box.json"
 SITE = "https://darsolon.github.io/dabao-raffle"
 
@@ -66,11 +49,11 @@ TIMEOUT_S = 10  # how long to wait for the box to answer
 
 TYPE_CUSTOM = 0x02  # get-address, get-version and all error replies
 TYPE_DRAW = 0x03  # DRAW request and reply
-TYPE_SHOW = 0x04  # SHOW request and reply: the result LEDs
 SIGNING_PATH = "m/44'/60'/0'/0/0"  # the key the box signs draws with
 MAX_TOTAL = 100_000  # the box accepts 1..100000 entries
 MAX_RAFFLE_LEN = 64  # characters
-MODES = ("winners", "prize-bag")
+LINK_VERSION = 2
+BLANK = "Blank"
 HEADER = "Dabao Raffle Box v1"  # first line of every signed draw
 FIELDS = ["mode", "raffle", "list-sha256", "total", "remaining", "prev", "draw", "random", "pick"]
 ERRORS = {1: "user-rejected", 2: "invalid-request", 3: "unsupported", 4: "busy", 5: "internal", 6: "not-ready"}
@@ -246,11 +229,6 @@ def call(box: TcpBox | HidBox, ty: int, request: dict) -> tuple[int, dict]:
     return body[0], reply
 
 
-def show(box: TcpBox | HidBox, color: str, ms: int) -> None:
-    """Light the box's "green" or "red" LED for `ms` milliseconds ("off": both off). Signs nothing."""
-    call(box, TYPE_SHOW, {"color": color, "ms": ms})
-
-
 def keypath(path: str) -> Tag:
     """"m/44'/60'/0'/0/0" as an ERC-4527 crypto-keypath (tag 304): [index, hardened, index, hardened, ...]."""
     comps: list = []
@@ -361,129 +339,66 @@ def read_form_names(csv_path: Path, column: str | None) -> list[str]:
     return column_names(rows, col)
 
 
-def read_prizes(txt_path: Path, blanks: int) -> list[str]:
-    if blanks < 0:
-        raise RaffleError("--blanks can't be negative")
-    prizes = [clean_entry(line) for line in txt_path.read_text(encoding="utf-8").splitlines()]
-    return [p for p in prizes if p] + ["Blank"] * blanks
-
-
-def write_entries(raffle: str, slug: str | None, mode: str, names: list[str]) -> None:
-    """Shared by import and bag: write entries.json and start draws.json."""
+def start_raffle(raffle: str, doc: dict) -> None:
+    """Write entries.json, whose bytes are hashed into every draw, and an empty draws.json."""
     check_raffle_name(raffle)
-    slug = slug or slugify(raffle)
+    slug = slugify(raffle)
     if not slug:
-        raise RaffleError("can't make a slug from that name; pass --slug")
+        raise RaffleError("the raffle name needs at least one letter or digit")
     d = raffle_dir(slug)
-    chain_path = d / "draws.json"
-    if chain_path.exists() and load_json(chain_path).get("list_sha256"):
-        raise RaffleError(f"{slug} is already closed: its list can't change any more")
-    if not 1 <= len(names) <= MAX_TOTAL:
-        raise RaffleError(f"a raffle needs 1 to {MAX_TOTAL} entries, this has {len(names)}")
-    duplicates = len(names) - len(set(names))
-    if duplicates and mode == "winners":  # in a prize bag, repeats ("Blank") are normal
-        print(f"note: {duplicates} name(s) appear more than once (each copy is its own entry)")
+    if d.exists():
+        raise RaffleError(f"there already is a raffle called {slug}; pick another name")
+    total = len(list_items(doc))
+    if not 1 <= total <= MAX_TOTAL:
+        raise RaffleError(f"a raffle needs 1 to {MAX_TOTAL} entries, this has {total}")
+    data = canonical_bytes(doc)
+    d.mkdir(parents=True)
+    (d / "entries.json").write_bytes(data)
+    write_pretty(d / "draws.json", {"raffle": raffle, "list_sha256": sha256_hex(data), "draws": []})
+    print(f"{total} entries, list SHA-256 {sha256_hex(data)}\nnow: raffle.py draw {slug}")
 
-    entries = [{"id": i, "name": n} for i, n in enumerate(names, start=1)]
-    write_pretty(d / "entries.json", {"mode": mode, "entries": entries})
-    # draws.json keeps the raffle name and, after close, the list's SHA-256 and the draws
-    write_pretty(chain_path, {"raffle": raffle, "list_sha256": None, "draws": []})
-    print(f"{len(entries)} entries ({mode}) written to {(d / 'entries.json').relative_to(REPO)}")
-    print(f"check them, then: raffle.py close {slug}")
+
+def list_items(doc: dict) -> list[dict]:
+    """What can be drawn, in order: the entries, or every prize `amount` times and then the blanks."""
+    if "prizes" not in doc:
+        return doc["entries"]
+    names = [p["name"] for p in doc["prizes"] for _ in range(p["amount"])] + [BLANK] * doc["blanks"]
+    return [{"id": i, "name": n} for i, n in enumerate(names, start=1)]
 
 
 def cmd_import(a: argparse.Namespace) -> None:
-    write_entries(a.raffle, a.slug, "winners", read_form_names(Path(a.file), a.column))
+    names = read_form_names(Path(a.file), a.column)
+    start_raffle(a.raffle, {"mode": "winners", "entries": [{"id": i, "name": n} for i, n in enumerate(names, start=1)]})
 
 
 def cmd_bag(a: argparse.Namespace) -> None:
-    write_entries(a.raffle, a.slug, "prize-bag", read_prizes(Path(a.file), a.blanks))
+    lines = [clean_entry(line) for line in Path(a.file).read_text(encoding="utf-8").splitlines()]
+    amounts = Counter(line for line in lines if line)  # keeps the order of the file
+    if a.blanks < 0 or not amounts or BLANK in amounts:
+        raise RaffleError(f"a bag needs at least one prize, none of them called {BLANK!r}, and 0 or more blanks")
+    start_raffle(a.raffle, {"prizes": [{"name": n, "amount": k} for n, k in amounts.items()], "blanks": a.blanks})
 
 
-# ------------------------------------------------------------------------------------------- close
-def check_entries(doc: Any) -> None:
-    """entries.json must still look like what import/bag wrote (it may have been edited by hand)."""
-    if not isinstance(doc, dict) or set(doc) != {"mode", "entries"} or doc["mode"] not in MODES:
-        raise RaffleError('entries.json must be {"mode": "winners" or "prize-bag", "entries": [...]}')
-    entries = doc["entries"]
-    if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_TOTAL:
-        raise RaffleError(f"entries.json needs 1 to {MAX_TOTAL} entries")
-    for i, e in enumerate(entries, start=1):
-        if not (isinstance(e, dict) and set(e) == {"id", "name"} and e["id"] == i and isinstance(e["name"], str)):
-            raise RaffleError(f'entry {i} must be {{"id": {i}, "name": "..."}} (ids count from 1, in order)')
-
-
-def list_url(slug: str) -> str:
-    return f"{SITE}/raffles/{slug}/entries.json"
-
-
-def draw_url(slug: str, record: dict, bag: dict | None = None) -> str:
-    """verify.html#SLUG/N/DATA, N being the draw number. DATA is the signed draw as base64url: base64
-    with - and _ instead of + and /, and without the = padding, so it is safe inside a link.
-    `bag` (dashboard prize bags) goes along, so the list can be checked before it is published."""
-    draw = {"message": record["message"], "signature": record["signature"]}
-    if bag is not None:
-        draw["bag"] = bag
-    data = json.dumps(draw, ensure_ascii=False, separators=(",", ":")).encode()
-    return f"{SITE}/verify.html#{slug}/{record['draw']}/{base64.urlsafe_b64encode(data).decode().rstrip('=')}"
-
-
-def cmd_close(a: argparse.Namespace) -> None:
-    d = raffle_dir(a.slug)
-    chain = load_json(d / "draws.json")
-    if chain.get("list_sha256"):
-        # closing twice is harmless: just show the hash again
-        digest = sha256_hex((d / "entries.json").read_bytes())
-        if digest != chain["list_sha256"]:
-            raise RaffleError("entries.json changed after close! restore it with git (git checkout -- docs/)")
-        print(f"{a.slug} was already closed")
-    else:
-        doc = load_json(d / "entries.json")
-        check_entries(doc)
-        data = canonical_bytes(doc)
-        (d / "entries.json").write_bytes(data)  # from now on, the file IS the canonical bytes
-        digest = sha256_hex(data)
-        closed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        chain = {"raffle": chain["raffle"], "list_sha256": digest, "closed_at": closed_at, "draws": chain["draws"]}
-        write_pretty(d / "draws.json", chain)
-        update_index()
-        print(f"closed {a.slug}: {len(doc['entries'])} entries")
-    print(f"\nlist SHA-256: {digest}\n")
-    print(f"list URL: {list_url(a.slug)}")
-    show_qr(list_url(a.slug))
-    print("Now publish the list BEFORE drawing:")
-    print(f'  git add docs/raffles && git commit -m "Close {a.slug}" && git push')
-
-
-def list_info(doc: dict) -> tuple[str, int]:
-    """(mode, number of entries) of an entries.json. The dashboard's prize bags are written as
-    {"blanks", "prizes": [{"amount", "name"}]}; every other list has a "mode" and "entries"."""
+# ------------------------------------------------------------------------------------------- verify links
+def draw_url(chain: dict, doc: dict) -> str:
+    """The link that proves all draws so far; docs/js/core.js (encodeLink) describes the format.
+    Participants stay private: only the hash and length of their list and the winners' names go in."""
+    draws = chain["draws"]
     if "prizes" in doc:
-        return "prize-bag", sum(p["amount"] for p in doc["prizes"]) + doc["blanks"]
-    return doc["mode"], len(doc["entries"])
-
-
-def update_index() -> None:
-    """docs/raffles/index.json: the closed raffles, newest first, for the site's front page
-    (a static site can't list folders by itself)."""
-    raffles = []
-    for chain_path in sorted(RAFFLES.glob("*/draws.json")):
-        chain = load_json(chain_path)
-        if not chain.get("list_sha256"):
-            continue  # not closed yet: not public
-        mode, entries = list_info(load_json(chain_path.parent / "entries.json"))
-        raffles.append(
-            {
-                "slug": chain_path.parent.name,
-                "raffle": chain["raffle"],
-                "mode": mode,
-                "entries": entries,
-                "draws": len(chain["draws"]),
-                "closed_at": chain.get("closed_at"),
-            }
-        )
-    raffles.sort(key=lambda r: r["closed_at"] or "", reverse=True)
-    write_pretty(RAFFLES / "index.json", {"raffles": raffles})
+        meta = {"n": chain["raffle"], "p": [[p["name"], p["amount"]] for p in doc["prizes"]], "b": doc["blanks"]}
+    else:
+        winners = [d["entry"]["name"] for d in draws]
+        meta = {"n": chain["raffle"], "h": chain["list_sha256"], "t": len(doc["entries"]), "w": winners}
+    body = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode()
+    deflate = zlib.compressobj(9, zlib.DEFLATED, -15)  # -15: raw deflate, no header
+    packed = deflate.compress(body) + deflate.flush()
+    flags = int(len(packed) < len(body))
+    body = packed if flags else body
+    data = bytes([LINK_VERSION, flags]) + len(body).to_bytes(3, "big") + body
+    for d in draws:
+        random = bytes.fromhex(parse_message(d["message"])["random"])
+        data += d["draw"].to_bytes(4, "big") + random + bytes.fromhex(d["signature"][2:])
+    return f"{SITE}/verify.html#{base64.urlsafe_b64encode(data).decode().rstrip('=')}"
 
 
 # ------------------------------------------------------------------------------------------- checking a draw
@@ -547,9 +462,10 @@ def check_reply(reply: dict, expected: dict[str, str], box_address: str, last_dr
 
 
 # ------------------------------------------------------------------------------------------- draw
-def entries_left(entries: list[dict], draws: list[dict]) -> list[dict]:
-    """Entries not drawn yet, in list order. A pick of p means the p-th of these."""
-    taken = {d["entry"]["id"] for d in draws}
+def entries_left(entries: list[dict], draws: list[dict], bag: bool = False) -> list[dict]:
+    """Entries not drawn yet, in list order. A pick of p means the p-th of these.
+    In a prize bag, a drawn blank goes back in."""
+    taken = {d["entry"]["id"] for d in draws if d["entry"]["name"] != BLANK or not bag}
     return [e for e in entries if e["id"] not in taken]
 
 
@@ -597,55 +513,34 @@ def request_draw(box: TcpBox | HidBox, mode: str, chain: dict, total: int, left:
     }
 
 
-def draw_once(box: TcpBox | HidBox, slug: str, chain: dict, doc: dict, box_address: str) -> dict:
-    """One DRAW, added to the chain and saved at once."""
-    entries, draws = doc["entries"], chain["draws"]
-    left = entries_left(entries, draws)
-    assert len(left) == len(entries) - len(draws), "draws.json picks an entry twice"
-    record = request_draw(box, doc["mode"], chain, len(entries), left, box_address)
-    draws.append(record)
-    write_pretty(raffle_dir(slug) / "draws.json", chain)  # save after every draw
-    return record
-
-
 def cmd_draw(a: argparse.Namespace) -> None:
     d = raffle_dir(a.slug)
     chain = load_json(d / "draws.json")
-    if not chain.get("list_sha256"):
-        raise RaffleError(f"close the list first: raffle.py close {a.slug}")
-    # the list on disk must be exactly the one that was closed (and published)
     if sha256_hex((d / "entries.json").read_bytes()) != chain["list_sha256"]:
-        raise RaffleError("entries.json changed after close! restore it with git (git checkout -- docs/)")
+        raise RaffleError("entries.json was changed after the raffle started")
     doc = load_json(d / "entries.json")
-    if "prizes" in doc:
-        raise RaffleError("this prize bag was made in the dashboard; pull from it there")
+    bag = "prizes" in doc
+    mode = "prize-bag" if bag else "winners"
+    items = list_items(doc)
     box_address = load_json(BOX_JSON)["address"]
-
-    left = len(entries_left(doc["entries"], chain["draws"]))
-    if left == 0:
-        print("The bag is empty." if doc["mode"] == "prize-bag" else "Everyone has been drawn.")
-        return
-    if doc["mode"] == "prize-bag" and a.count != 1:
-        raise RaffleError("prize bag: one pick per call (no --count)")
-    if not 1 <= a.count <= left:
-        raise RaffleError(f"--count must be 1 to {left} (entries left)")
 
     box = open_box(a.emu)
     try:
         for _ in range(a.count):
-            record = draw_once(box, a.slug, chain, doc, box_address)
-            show_result(doc["mode"], record)
-            print(f"verify: {draw_url(a.slug, record)}\n")
+            left = entries_left(items, chain["draws"], bag)
+            if all(bag and e["name"] == BLANK for e in left):
+                print("Nothing left to draw.")
+                break
+            record = request_draw(box, mode, chain, len(items), left, box_address)
+            chain["draws"].append(record)
+            write_pretty(d / "draws.json", chain)  # save after every draw
+            show_result(mode, record)
     finally:
-        update_index()  # even if a later draw fails, list the ones that were saved
-    if doc["mode"] == "prize-bag" and not entries_left(doc["entries"], chain["draws"]):
-        print("The bag is now empty.")
-    print(f"saved in {(d / 'draws.json').relative_to(REPO)}; push it so others can check the chain:")
-    print(f'  git add docs/raffles && git commit -m "Draws for {a.slug}" && git push')
-    url = draw_url(a.slug, record)  # the last draw
-    print(f"\nscan to verify draw {record['draw']}:")
-    show_qr(url)
-    webbrowser.open(url)
+        box.close()
+    if chain["draws"]:
+        url = draw_url(chain, doc)
+        print(f"verify: {url}\n")
+        show_qr(url)
 
 
 # ------------------------------------------------------------------------------------------- address
@@ -715,19 +610,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("--raffle", required=True, help="raffle name, 1 to 64 characters")
     p.add_argument("--column", help="CSV column with the names (default: 'Display name', 'Name', ...)")
-    p.add_argument("--slug", help="folder name under docs/raffles (default: from the raffle name)")
     p.set_defaults(run=cmd_import)
 
     p = sub.add_parser("bag", help="prize bag: one prize per line, plus blanks")
     p.add_argument("file")
     p.add_argument("--raffle", required=True, help="raffle name, 1 to 64 characters")
     p.add_argument("--blanks", type=int, default=0, help='number of "Blank" entries to add')
-    p.add_argument("--slug", help="folder name under docs/raffles (default: from the raffle name)")
     p.set_defaults(run=cmd_bag)
-
-    p = sub.add_parser("close", help="freeze the list and print its SHA-256")
-    p.add_argument("slug")
-    p.set_defaults(run=cmd_close)
 
     p = sub.add_parser("draw", help="draw with the box")
     p.add_argument("slug")

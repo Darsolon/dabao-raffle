@@ -1,3 +1,2 @@
 hidapi
 qrcode
-flask

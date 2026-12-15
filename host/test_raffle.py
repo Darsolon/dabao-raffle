@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
 import pytest
@@ -72,18 +73,6 @@ def test_draw_must_match_the_request_and_move_forward() -> None:
         raffle.check_reply(reply(), EXPECTED, "0x" + "22" * 20, 0)
 
 
-def test_show_request() -> None:
-    sent: list[bytes] = []
-
-    class Box:
-        def exchange(self, data: bytes) -> bytes:
-            sent.append(data)
-            return b"\x04\xa0"  # type 0x04, empty map
-
-    raffle.show(Box(), "green", 3000)
-    assert sent == [bytes.fromhex("00000014" "04" "a2" "65") + b"color\x65green\x62ms\x19\x0b\xb8"]
-
-
 def test_pick_maps_to_the_entries_still_left() -> None:
     entries = [{"id": i, "name": n} for i, n in enumerate(["A", "B", "C", "D"], start=1)]
     draws = [{"entry": entries[3]}, {"entry": entries[0]}]  # D and A already drawn
@@ -114,28 +103,31 @@ def test_name_column() -> None:
         raffle.pick_column(["Timestamp", "Email"], None)
 
 
-def test_import_close_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(raffle, "REPO", tmp_path)
-    monkeypatch.setattr(raffle, "RAFFLES", tmp_path / "docs" / "raffles")
+def test_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(raffle, "RAFFLES", tmp_path / "data")
     form = tmp_path / "form.csv"
-    form.write_text("﻿Email,Name\na@x,Alice\nb@x,\nc@x,Bob\n", encoding="utf-8")
+    form.write_text("\ufeffEmail,Name\na@x,Alice\nb@x,\nc@x,Bob\n", encoding="utf-8")
     assert raffle.main(["import", str(form), "--raffle", "Test Night"]) == 0
-    d = tmp_path / "docs" / "raffles" / "test-night"
-    assert [e["name"] for e in json.loads((d / "entries.json").read_text())["entries"]] == ["Alice", "Bob"]
-
-    assert raffle.main(["close", "test-night"]) == 0
+    d = tmp_path / "data" / "test-night"
     data = (d / "entries.json").read_bytes()
+    assert [e["name"] for e in json.loads(data)["entries"]] == ["Alice", "Bob"]
     assert json.loads((d / "draws.json").read_text())["list_sha256"] == hashlib.sha256(data).hexdigest()
-    assert raffle.main(["import", str(form), "--raffle", "Test Night"]) == 1  # closed: can't change
-    index = json.loads((tmp_path / "docs" / "raffles" / "index.json").read_text())["raffles"]
-    assert [(r["slug"], r["entries"], r["draws"]) for r in index] == [("test-night", 2, 0)]
+    assert raffle.main(["import", str(form), "--raffle", "Test Night"]) == 1  # never overwritten
 
 
-def test_draw_link_carries_the_signed_draw() -> None:
-    message = MESSAGE.replace("TBC", "Grüße 🎟")
-    url = raffle.draw_url("tbc", {"draw": 12, "message": message, "signature": "0x" + SIGNATURE.hex(), "pick": 4})
-    slug, number, data = url.removeprefix(raffle.SITE + "/verify.html#").split("/")
-    assert (slug, number) == ("tbc", "12")
-    assert "=" not in data
-    decoded = json.loads(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)))
-    assert decoded == {"message": message, "signature": "0x" + SIGNATURE.hex()}
+def test_a_drawn_blank_goes_back_into_the_bag() -> None:
+    items = raffle.list_items({"prizes": [{"name": "Hoodie", "amount": 1}], "blanks": 1})
+    draws = [{"entry": items[1]}, {"entry": items[0]}]
+    assert raffle.entries_left(items, draws, bag=True) == [items[1]]
+
+
+def test_link_keeps_the_participants_private() -> None:
+    entries = [{"id": i, "name": n} for i, n in enumerate(["Ann", "Bob", "Cem", "Dana"], start=1)]
+    record = {"draw": 1, "message": MESSAGE, "signature": "0x" + SIGNATURE.hex(), "entry": entries[3]}
+    chain = {"raffle": "TBC Sponsor Night", "list_sha256": LIST, "draws": [record]}
+    data = raffle.draw_url(chain, {"mode": "winners", "entries": entries}).removeprefix(raffle.SITE + "/verify.html#")
+    raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
+    size = int.from_bytes(raw[2:5], "big")
+    body = zlib.decompress(raw[5 : 5 + size], -15) if raw[1] else raw[5 : 5 + size]
+    assert json.loads(body) == {"n": "TBC Sponsor Night", "h": LIST, "t": 4, "w": ["Dana"]}
+    assert raw[-65:] == SIGNATURE and len(raw) == 5 + size + 101
