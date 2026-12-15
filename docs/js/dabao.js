@@ -31,7 +31,7 @@ export function cborEncode(value) {
       b.forEach((x) => out.push(x));
     } else if (Array.isArray(v)) head(4, v.length), v.forEach(put);
     else if (v instanceof Map) head(5, v.size), v.forEach((x, k) => (put(k), put(x)));
-    else throw new TypeError("can't encode this as CBOR");
+    else throw new TypeError("can’t encode this as CBOR");
   };
   put(value);
   return Uint8Array.from(out);
@@ -133,7 +133,7 @@ export class Dabao {
           else if (received.length >= 4 + length) resolve(received.slice(4, 4 + length));
         };
         device.addEventListener("inputreport", onReport);
-        timer = setTimeout(() => reject(new Error("The Dabao didn't answer. Unplug it, plug it back in and try again.")), TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error("The Dabao didn’t answer. Unplug it, plug it back in and try again.")), TIMEOUT_MS);
         (async () => {
           for (let at = 0; at < frame.length; at += 64) {
             const report = new Uint8Array(64);

@@ -14,7 +14,7 @@ export function el(tag, attributes = {}, ...children) {
 /** The address of the one Dabao whose signatures count. */
 export async function boxAddress() {
   const response = await fetch("box.json");
-  if (!response.ok) throw new Error("box.json didn't load");
+  if (!response.ok) throw new Error("The page didn’t load completely. Check your connection and reload.");
   return (await response.json()).address;
 }
 
@@ -26,6 +26,6 @@ export function prizeLines(raffle, results) {
   const lines = prizeSummary(raffle, results).map(({ name, amount, picked }) =>
     el("li", picked === amount ? { class: "gone" } : {}, el("strong", {}, name), el("span", {}, `${picked} of ${amount} picked · ${amount - picked} left`)),
   );
-  if (raffle.blanks) lines.push(el("li", {}, el("strong", {}, BLANK), el("span", { class: "muted" }, "always possible")));
+  if (raffle.blanks) lines.push(el("li", {}, el("strong", {}, BLANK), el("span", { class: "muted" }, `${raffle.blanks} in the bag, put back if drawn`)));
   return lines;
 }

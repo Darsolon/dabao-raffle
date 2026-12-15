@@ -31,15 +31,11 @@
       <label class="choice"><input type="radio" name="mode" value="prize-bag"> Prizes from a bag</label>
     </fieldset>
     <div id="winners-fields">
-      <button id="open-signup" type="button" hidden>Open signup</button>
-      <div id="signup" class="stage" hidden>
-        <div class="result">
-          <p class="big">Scan to join</p>
-          <p id="signup-status" class="muted" role="status"></p>
-          <button id="close-signup" type="button" class="secondary">Close signup</button>
-        </div>
-        <div class="qr-box"><a id="signup-qr" class="qr" target="_blank" rel="noopener" aria-label="Open the signup page"></a></div>
-      </div>
+      <button id="open-signup" type="button" class="secondary" hidden>Open signup</button>
+      <p id="signup-open" class="row" hidden>
+        <button id="show-signup" type="button">Show signup code</button>
+        <span id="signup-count" class="muted"></span>
+      </p>
       <label for="add">Add a name</label>
       <input id="add" maxlength="40" autocomplete="off" placeholder="Type a name and press Enter">
       <label for="names">Participants, one per line</label>
@@ -49,8 +45,10 @@
         <label class="button secondary" for="csv">Import CSV</label>
         <input id="csv" type="file" accept=".csv,.tsv,.txt,text/csv" class="visually-hidden">
         <select id="column" aria-label="Column with the names" hidden></select>
+        <label id="heading-row" class="choice" hidden><input id="heading" type="checkbox"> The first row is a heading</label>
+        <button id="csv-replace" type="button" class="secondary" hidden>Replace the list instead</button>
       </p>
-      <p class="small muted">Only the winners’ names go into the verify link, not this list.</p>
+      <p class="small muted">Only the winners’ names go into the verify link, not this list. Save the list file after the first draw, so people can check the names too.</p>
       <label for="places">Number of winners</label>
       <input id="places" type="number" min="1" value="3" required>
     </div>
@@ -60,34 +58,53 @@
       <label for="blanks">Blanks (a drawn blank goes back in)</label>
       <input id="blanks" type="number" min="0" value="0" required>
     </div>
-    <button type="submit">Start raffle</button>
+    <p id="capacity" class="warn" role="status" hidden></p>
+    <button id="start" type="submit">Start raffle</button>
+    <p id="form-error" class="error" role="alert" hidden></p>
   </form>
 
-  <section id="live" hidden>
-    <h1 id="live-name"></h1>
+  <section id="signup" class="full" hidden>
+    <h1 id="signup-name"></h1>
+    <div class="card stage">
+      <div class="result">
+        <p class="big">Scan to join</p>
+        <p id="signup-status" class="muted" role="status"></p>
+      </div>
+      <div class="qr-box"><a id="signup-qr" class="qr" target="_blank" rel="noopener" aria-label="Open the signup page"></a></div>
+    </div>
+    <p class="row">
+      <button id="edit-list" type="button">Edit list</button>
+      <button id="close-signup" type="button" class="secondary">Close signup</button>
+    </p>
+  </section>
+
+  <section id="live" class="full" hidden>
+    <h1 id="live-name" tabindex="-1"></h1>
     <p id="progress" class="muted"></p>
     <div class="card stage">
-      <div class="result" aria-live="polite">
+      <div class="result">
         <p id="label" class="muted"></p>
         <p id="winner" class="big"></p>
         <p id="signed" class="ok" hidden></p>
       </div>
-      <div id="qr-box" class="qr-box" hidden>
+      <div id="qr-box" class="qr-box">
         <a id="qr" class="qr" target="_blank" rel="noopener" aria-label="Open the verify page"></a>
         <p class="small muted" id="qr-text">Scan to verify</p>
       </div>
     </div>
     <p class="row">
-      <button id="draw" type="button">Draw</button>
+      <button id="draw" type="button" title="Space or the Next key of a presenter also draws">Draw</button>
+      <button id="edit-raffle" type="button" class="secondary" hidden>Edit list</button>
       <button id="copy" type="button" class="secondary" hidden>Copy verify link</button>
       <button id="save" type="button" class="secondary" hidden>Save list file</button>
       <button id="reset" type="button" class="secondary">New raffle</button>
     </p>
     <ol id="list" class="winners"></ol>
     <ul id="prize-list" class="prizes"></ul>
+    <p id="announce" class="visually-hidden" role="status"></p>
   </section>
 
-  <section class="why">
+  <section id="why" class="why">
     <h2>Why an open chip?</h2>
     <p>Most raffles ask you to trust someone’s computer. Here, the random number comes from the hardware random number generator in a <a href="https://github.com/baochip/baochip-1x">Baochip-1x</a>, and the same chip signs the result. The <a href="https://github.com/baochip/baochip-1x/tree/main/rtl/modules/crypto_trng/rtl">generator’s design source (RTL)</a> is public, and so is <a href="https://github.com/Darsolon/dabao-raffle/tree/main/raffle-app">our firmware</a>. You can inspect where the randomness comes from instead of taking our word for it.</p>
     <p class="small muted">The chip is mostly open: its bus fabric, USB interface and analog blocks are not.</p>

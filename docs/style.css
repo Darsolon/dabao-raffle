@@ -2,6 +2,7 @@
   --bg: #070b18;
   --panel: #111831;
   --line: #2c3766;
+  --control: #6c7bb8; /* borders of fields and buttons */
   --text: #f3f6ff;
   --muted: #a4b0d4;
   --accent: #8fb0ff;
@@ -27,8 +28,10 @@ main { padding-bottom: 64px; }
 .logo { display: block; width: auto; height: 48px; }
 
 h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.1; margin: 0.3em 0; overflow-wrap: anywhere; }
+h1:focus { outline: none; } /* only focused by script, for screen readers */
 h2 { font-size: 1.4rem; margin: 0 0 0.4em; }
 a { color: var(--accent); }
+h1, .lead { text-wrap: pretty; }
 .lead { font-size: 1.2rem; color: var(--muted); margin: 0.4em 0 1.2em; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -52,28 +55,33 @@ button, .button {
   padding: 10px 20px;
   cursor: pointer;
 }
-.secondary { color: var(--text); background: none; border-color: var(--line); }
+.secondary { color: var(--text); background: none; border-color: var(--control); }
 button:disabled { opacity: 0.45; cursor: default; }
-:focus-visible, .visually-hidden:focus-visible + * { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible, :has(+ .visually-hidden:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 #draw { font-size: 1.4rem; padding: 14px 36px; }
+#draw.secondary { font-size: 1rem; padding: 10px 14px; }
 
 label, legend { display: block; font-weight: 600; margin: 18px 0 6px; }
 form > label:first-child { margin-top: 0; }
 fieldset { border: 0; padding: 0; margin: 18px 0 0; }
 legend { padding: 0; margin-top: 0; }
-.choice { display: inline-block; font-weight: 400; margin: 0 20px 0 0; }
+.choice { display: inline-block; font-weight: 400; margin: 0 20px 0 0; padding: 8px 0; }
+#open-signup, #signup-open { margin-top: 12px; }
 .row label { margin: 0; }
-input:not([type="radio"]), textarea, select {
+input:not([type="radio"], [type="checkbox"]), textarea, select {
   font: inherit;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: 10px;
   padding: 10px 12px;
 }
+input::placeholder { color: var(--muted); opacity: 1; }
+input:read-only { color: var(--muted); }
 #name, #add, textarea { width: 100%; }
 input[type="number"] { width: 8em; }
 form > button { margin-top: 24px; }
+[aria-invalid="true"] { border-color: var(--bad) !important; }
 
 .box::before { content: "●"; margin-right: 8px; color: var(--muted); }
 .box.ok::before { color: var(--ok); }
@@ -97,9 +105,105 @@ form > button { margin-top: 24px; }
 .prizes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .prizes .gone { color: var(--muted); }
 
+.claim { font-size: 1.2rem; margin: 0.6em 0; overflow-wrap: anywhere; }
 .verdict { border: 1px solid var(--ok); border-radius: 12px; padding: 14px 18px; margin: 20px 0; }
 .verdict strong { color: var(--ok); }
 details { margin: 24px 0; }
-summary { cursor: pointer; color: var(--muted); }
+summary { cursor: pointer; padding: 10px 0; color: var(--muted); }
 
+.why p { max-width: 70ch; }
 .why { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 28px; }
+
+/* The reveal: the result lands, then its proof follows. */
+@media (prefers-reduced-motion: no-preference) {
+  #winner.landing { animation: land 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+  #signed.landing { animation: follow 0.5s 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  #qr-box.landing { animation: follow 0.6s 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+}
+@keyframes land { from { color: var(--accent); transform: scale(0.86); filter: blur(6px); } }
+@keyframes follow { from { opacity: 0; } }
+
+/* The raffle and the signup code fill the window: projected, or on a laptop at a booth. The text and the
+ * buttons are on the left, the code is on the right. Smaller windows keep the scrolling page above. */
+.qr-box.empty { border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+.big.split { overflow-wrap: anywhere; }
+
+@media (min-width: 900px) and (min-height: 480px) {
+  body:not([data-view="setup"])[data-view] {
+    --edge: clamp(20px, 3vh, 40px);
+    --logo: clamp(44px, 7vh, 84px);
+    --code: min(43vw, 100dvh - 2 * var(--edge) - 7vh);
+
+    header { position: absolute; max-width: none; padding: var(--edge); }
+    .logo { height: var(--logo); }
+    main {
+      display: flex;
+      flex-direction: column;
+      max-width: none;
+      height: 100dvh;
+      padding: var(--edge) calc(var(--code) + 2.5 * var(--edge)) var(--edge) var(--edge);
+    }
+    .box {
+      display: flex;
+      flex: none;
+      align-items: center;
+      min-height: var(--logo);
+      margin: 0 0 2vh calc(var(--logo) * 2.9 + 24px);
+    }
+    #connect { flex: none; margin-left: 12px; }
+    .error { flex: none; margin: 0 0 1vh; }
+
+    .full { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    .full > * { flex: none; }
+    .full h1 { margin: 0; font-size: clamp(1.6rem, 5vh, 3.6rem); text-wrap: balance; }
+    #progress { margin: 0.5vh 0 0; font-size: clamp(1rem, 3vh, 2.2rem); }
+
+    .stage {
+      flex: 1 1 0;
+      flex-wrap: nowrap;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      background: none;
+      border: 0;
+      text-align: left;
+    }
+    .result { display: flex; flex: 1; flex-direction: column; min-width: 0; height: 100%; }
+    .result::before, .result::after { content: ""; flex: 1; }
+    .result p { flex: none; margin: 0.4vh 0; font-size: clamp(1.1rem, 3.6vh, 2.6rem); }
+    .result .big { transform-origin: 0 50%; font-size: 17vh; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: normal; text-wrap: balance; }
+    .result .big.split { overflow-wrap: anywhere; }
+
+    .qr-box {
+      position: absolute;
+      top: 0;
+      right: var(--edge);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      width: var(--code);
+      height: 100dvh;
+      text-align: center;
+    }
+    .qr-box p { margin: 1vh 0 0; color: var(--text); font-size: clamp(1.1rem, 3.4vh, 2.4rem); }
+    .qr-box.empty { top: calc(50dvh - var(--code) / 2); height: var(--code); }
+    .qr-box.empty p { margin: 0; color: var(--muted); text-wrap: balance; }
+
+    .winners, .prizes {
+      flex: 0 1 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+      gap: 0 1.5em;
+      min-height: 3em;
+      max-height: 30vh;
+      margin: 0;
+      overflow-y: auto;
+      font-size: clamp(1rem, 2.4vh, 1.8rem);
+      scrollbar-color: var(--line) transparent;
+    }
+    .winners { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr)); }
+    .prizes li { padding: 0.35em 0; }
+    .full > .row { order: 1; margin: 2vh 0 0; } /* below the lists */
+    .full .secondary { padding: 10px 14px; font-size: 1rem; }
+  }
+}

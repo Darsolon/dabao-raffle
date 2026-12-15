@@ -21,24 +21,28 @@ async function main() {
 async function render({ raffle, draws, claimed }, address) {
   const state = await replay(raffle, draws, address, verifyMessage);
   if (!state.ok) {
-    return show(el("h1", { class: "bad" }, "✗ Not valid"), el("p", { class: "lead" }, "This result was not signed by our Dabao, or it was changed afterwards. Don't trust it."));
+    return show(el("h1", { class: "bad" }, "✗ Not valid"), el("p", { class: "lead" }, "This result was not signed by our Dabao, or it was changed afterwards. Don’t trust it. Scan the code again, and if it still fails, show this page to the host."));
   }
   const { results } = state;
   const last = results.at(-1);
   const nameOf = (r) => r.item ?? claimed[results.indexOf(r)];
   const bag = raffle.mode === "prize-bag";
-  const blank = bag && last.item === BLANK;
+  const number = `number ${last.position} of ${state.total}`;
+  const drawn = claimed ? number : bag && last.item === BLANK ? "a blank" : last.item;
+  const which = bag ? `Draw ${results.length} from the bag` : `Winner ${results.length}`;
+  const later = /· part \d+$/.test(raffle.name);
 
+  // The headline says only what the signature proves. A name from the link is the host's word.
   show(
-    el("p", { class: "muted" }, raffle.name),
-    el("h1", { class: "big" }, blank ? "Blank, not this time" : nameOf(last)),
-    el("p", { class: "lead" }, claimed ? `Number ${last.position} of ${state.total} on the list, ${results.length === 1 ? "the winner" : `winner ${results.length}`}` : bag ? `Draw ${results.length} from the bag` : results.length === 1 ? "won the draw" : `is winner ${results.length}`),
-    el("div", { class: "verdict" }, el("strong", {}, "Verified ✓"), " signed by Dabao ", el("span", { class: "mono" }, address)),
-    claimed ? el("p", { class: "small muted" }, "The signature covers the number on the list. The name next to it comes from the organiser’s list, which is kept private.") : null,
-    state.gap ? el("p", { class: "warn" }, "The draw numbers skip: this Dabao also made a draw that isn't shown here. Ask the organiser why.") : null,
+    el("p", { class: "muted" }, `${raffle.name} · ${which}`),
+    el("h1", {}, el("span", { class: "ok" }, "Verified:"), ` ${drawn} was drawn`),
+    claimed ? el("p", { class: "claim" }, `The host says number ${last.position} is `, el("strong", {}, nameOf(last)), ". The name itself isn’t signed.") : null,
+    claimed || bag ? null : el("p", { class: "claim" }, `They are ${number} on the list the Dabao signed.`),
+    el("div", { class: "verdict" }, el("strong", {}, "✓ Signed by our Dabao"), ", the small board that made this draw."),
+    state.gap ? el("p", { class: "warn" }, `This Dabao also made ${missingDraws(results)}, not shown here. Ask the host why.`) : null,
     bag ? el("h2", {}, "Prizes after this draw") : null,
     bag ? el("ul", { class: "prizes" }, ...prizeLines(raffle, results)) : null,
-    !bag && results.length > 1 ? el("ol", { class: "winners" }, ...results.map((r) => el("li", {}, nameOf(r), claimed ? el("span", { class: "muted" }, ` · number ${r.position}`) : null))) : null,
+    !bag && results.length > 1 ? el("ol", { class: "winners" }, ...results.map((r) => (claimed ? el("li", {}, `Number ${r.position}`, el("span", { class: "muted" }, ` · ${nameOf(r)}`)) : el("li", {}, nameOf(r))))) : null,
     el(
       "details",
       {},
@@ -48,31 +52,49 @@ async function render({ raffle, draws, claimed }, address) {
         {},
         el("li", {}, `${results.length === 1 ? "The signature is" : `All ${results.length} signatures are`} by our Dabao.`),
         el("li", {}, `The pick follows from the signed random number: place ${last.pick} of the ${last.remaining} still in.`),
-        claimed ? null : el("li", {}, `It points to this name in the signed list of ${state.total}.`),
-        results.length > 1 ? el("li", {}, "Each draw is chained to the one before, so none was dropped, swapped or reordered.") : null,
+        claimed ? null : el("li", {}, `It points to this ${bag ? "item" : "name"} in the signed list of ${state.total}.`),
+        results.length > 1 ? el("li", {}, "The draws shown are in the order they were signed, and none of them was changed.") : null,
+        el("li", {}, `The Dabao counts every draw it makes. ${results.length === 1 ? `This was number ${last.draw}` : `These were numbers ${state.gap ? results.map((r) => r.draw).join(", ") : `${results[0].draw} to ${last.draw}`}`}.`),
+      ),
+      el("p", {}, "What this can’t show"),
+      el(
+        "ul",
+        {},
+        el("li", {}, "Draws made after this link was created."),
+        el("li", {}, bag ? "Whether the host ran an earlier raffle and started over." : "Who signed up: the host could change the list before the first draw, or start over."),
+        later ? el("li", {}, "Whether this bag holds exactly what was left of the part before. Compare both codes: the draw numbers should continue without a gap.") : null,
       ),
       claimed ? listCheck(raffle, draws, address) : null,
       el("p", { class: "small muted" }, "Signed text"),
       el("pre", {}, last.text),
       el("p", { class: "small muted" }, "Signature"),
       el("pre", {}, last.signature),
+      el("p", { class: "small muted" }, "The Dabao’s address"),
+      el("pre", {}, address),
     ),
   );
 }
 
+/** The draw numbers skipped between the draws shown, as text: "draw 43" or "draws 43, 45 to 47". */
+function missingDraws(results) {
+  const ranges = results.slice(1).map((r, i) => [results[i].draw + 1, r.draw - 1]).filter(([from, to]) => from <= to);
+  const one = ranges.length === 1 && ranges[0][0] === ranges[0][1];
+  return `${one ? "draw" : "draws"} ${ranges.map(([from, to]) => (from === to ? from : `${from} to ${to}`)).join(", ")}`;
+}
+
 /** The Dabao signs positions in the list, not names, and the link leaves the list out to keep it private.
- * So the names are the organiser's until someone checks them against the list file. */
+ * So the names are the host's word until someone checks them against the list file. */
 function listCheck(raffle, draws, address) {
   const input = el("input", { type: "file", accept: ".json", id: "list-file", class: "visually-hidden" });
-  const note = el("p", { class: "small" }, "To check the name too, ask the organiser for the list file. It must have the SHA-256 in the signed text.");
+  const note = el("p", { class: "small" }, "To check the name too, ask the host for the list file. It must have the SHA-256 in the signed text.");
   input.addEventListener("change", async () => {
     const names = await namesFromFile(new Uint8Array(await input.files[0].arrayBuffer()), raffle.hash);
     if (names) await render({ raffle: { name: raffle.name, mode: raffle.mode, names }, draws, claimed: null }, address);
-    else note.textContent = "That isn't the list this Dabao signed.";
+    else note.textContent = "That isn’t the list this Dabao signed.";
   });
   return el("div", {}, note, el("label", { class: "button secondary", for: "list-file" }, "Check with the list file"), input);
 }
 
-const run = () => main().catch((e) => message("Couldn't check this", `Reload the page. (${e.message})`));
+const run = () => main().catch(() => message("Couldn’t check this", "Check your connection and reload the page."));
 addEventListener("hashchange", run);
 run();

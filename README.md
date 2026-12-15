@@ -28,6 +28,11 @@ analog blocks are not.
 the list file ("Save list file" on the draw page) on the verify page; its hash must match. If a draw number is
 missing between two draws, the verify page says so.
 
+A QR code holds about 19 prize-bag draws. Before it runs out of room, the raffle continues as "part 2" with the
+prizes that are left. Each part is signed as its own raffle, so the signatures don't prove that a part holds
+exactly what was left of the one before. The board's draw numbers continue without a gap if nothing was drawn
+in between.
+
 ## Signup
 
 Attendees can scan a code on the draw page and add their own name. The names wait in a small Supabase
