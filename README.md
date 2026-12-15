@@ -28,6 +28,19 @@ analog blocks are not.
 the list file ("Save list file" on the draw page) on the verify page; its hash must match. If a draw number is
 missing between two draws, the verify page says so.
 
+## Signup
+
+Attendees can scan a code on the draw page and add their own name. The names wait in a small Supabase
+database until the host starts the raffle. Then the host's browser takes the final list, and the Dabao signs
+its SHA-256 with every draw. Drawing and verifying never contact the database, and the host can always type
+or paste names or import a CSV instead.
+
+To use your own project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL editor and put its URL and
+publishable key into [`docs/js/config.js`](docs/js/config.js). With empty values, signup is hidden.
+
+The signature shows the list didn't change after the first draw. It doesn't show who signed up: the host can
+edit the list before starting.
+
 ## Run a raffle
 
 You need Chrome or Edge on a computer. Plug the board in, **press PROG** (the button next to the USB

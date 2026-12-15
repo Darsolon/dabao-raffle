@@ -1,7 +1,7 @@
 // The verify page: everything it checks comes from the link itself. The only other input is the
 // Dabao's address in box.json.
 import { BLANK, decodeLink, namesFromFile, replay } from "./core.js";
-import { $, boxAddress, el, verifyMessage } from "./dom.js";
+import { $, boxAddress, el, prizeLines, verifyMessage } from "./dom.js";
 
 const show = (...nodes) => $("app").replaceChildren(...nodes.filter(Boolean));
 const message = (title, text) => show(el("h1", {}, title), el("p", { class: "lead" }, text));
@@ -36,7 +36,9 @@ async function render({ raffle, draws, claimed }, address) {
     el("div", { class: "verdict" }, el("strong", {}, "Verified ✓"), " signed by Dabao ", el("span", { class: "mono" }, address)),
     claimed ? el("p", { class: "small muted" }, "The signature covers the number on the list. The name next to it comes from the organiser’s list, which is kept private.") : null,
     state.gap ? el("p", { class: "warn" }, "The draw numbers skip: this Dabao also made a draw that isn't shown here. Ask the organiser why.") : null,
-    results.length > 1 ? el("ol", { class: "winners" }, ...results.map((r) => el("li", {}, nameOf(r), claimed ? el("span", { class: "muted" }, ` · number ${r.position}`) : null))) : null,
+    bag ? el("h2", {}, "Prizes after this draw") : null,
+    bag ? el("ul", { class: "prizes" }, ...prizeLines(raffle, results)) : null,
+    !bag && results.length > 1 ? el("ol", { class: "winners" }, ...results.map((r) => el("li", {}, nameOf(r), claimed ? el("span", { class: "muted" }, ` · number ${r.position}`) : null))) : null,
     el(
       "details",
       {},

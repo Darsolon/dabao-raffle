@@ -1,4 +1,6 @@
-// Small helpers shared by both pages.
+// Small helpers shared by the pages.
+import { BLANK, prizeSummary } from "./core.js";
+
 export const $ = (id) => document.getElementById(id);
 
 /** el("p", {class: "x"}, "text", child): strings become text, never HTML. Null children are left out. */
@@ -18,3 +20,12 @@ export async function boxAddress() {
 
 export const shortAddress = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 export const verifyMessage = (text, signature) => window.ethers.verifyMessage(text, signature);
+
+/** What a prize bag still holds, one <li> per prize. */
+export function prizeLines(raffle, results) {
+  const lines = prizeSummary(raffle, results).map(({ name, amount, picked }) =>
+    el("li", picked === amount ? { class: "gone" } : {}, el("strong", {}, name), el("span", {}, `${picked} of ${amount} picked · ${amount - picked} left`)),
+  );
+  if (raffle.blanks) lines.push(el("li", {}, el("strong", {}, BLANK), el("span", { class: "muted" }, "always possible")));
+  return lines;
+}

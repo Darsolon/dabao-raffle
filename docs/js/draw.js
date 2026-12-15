@@ -3,9 +3,12 @@
 import { BLANK, drawText, encodeLink, fromHex, listBytes, listItems, parseText, pickOf, problemWith, replay, sha256, toHex } from "./core.js";
 import { cleanNames, decodeText, nameColumn, parseCsv } from "./csv.js";
 import { Dabao, supported } from "./dabao.js";
-import { $, boxAddress, el, shortAddress, verifyMessage } from "./dom.js";
+import { $, boxAddress, el, prizeLines, shortAddress, verifyMessage } from "./dom.js";
+import { closeSignup, deleteSignup, listSignups, openSignup, signupAvailable } from "./signup-api.js";
 
 const STORE = "dabao-raffle"; // the raffle in progress survives a reload
+const DRAFT = "dabao-raffle-signup"; // an open signup survives a reload too
+const POLL_MS = 2000;
 const MAX_QR = 2900; // longest link a QR code can hold, about
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,6 +18,8 @@ let box = null; // the connected Dabao
 let game = null; // {raffle, places, draws}
 let busy = false;
 let csvRows = null;
+let signup = null; // {key, title, seen: ids already in the box, names: the box} while signup is open
+let polling = 0; // counts up when signup opens or closes, which ends the older polling loop
 
 function showError(error) {
   $("error").textContent = error ? (error.message ?? String(error)) : "";
@@ -57,7 +62,9 @@ function showFields() {
   $("places").disabled = bag; // hidden fields must not block the form
   $("blanks").disabled = !bag;
   const n = typedNames().length;
-  $("count").textContent = n ? `${n} participant${n === 1 ? "" : "s"}` : "";
+  const twice = n - new Set(typedNames().map((name) => name.toLowerCase())).size;
+  $("count").textContent = n ? `${n} participant${n === 1 ? "" : "s"}${twice ? `, ${twice} listed twice` : ""}` : "";
+  if (signup) saveSignup();
 }
 
 function fillFromColumn(index) {
@@ -75,16 +82,114 @@ async function importCsv(file) {
   fillFromColumn(Math.max(found, 0));
 }
 
-function parsePrizes(text) {
-  return cleanNames(text.split("\n")).map((line) => {
-    const [, amount, name] = /^(?:(\d+)\s*[x×]?\s+)?(.+)$/i.exec(line);
-    return { name, amount: Number(amount ?? 1) };
-  });
+function addNames(names) {
+  const box = $("names");
+  const { selectionStart, selectionEnd } = box; // the host may be typing in there
+  box.value = [box.value.trimEnd(), ...names].filter(Boolean).join("\n");
+  box.setSelectionRange(selectionStart, selectionEnd);
+  showFields();
 }
 
-function start(event) {
-  event.preventDefault();
+// ------------------------------------------------------------------------------------------- signup
+// Names from phones land in the participants box, where the host can edit them like any others.
+function saveSignup() {
+  signup.title = $("name").value.trim() || signup.title;
+  signup.names = $("names").value;
+  localStorage.setItem(DRAFT, JSON.stringify(signup));
+}
+
+/** Put new signups into the box. One the host deleted stays deleted. */
+function takeIn(list) {
+  const fresh = list.filter(({ id }) => !signup.seen.includes(id));
+  signup.seen.push(...fresh.map(({ id }) => id));
+  if (fresh.length) addNames(fresh.map(({ name }) => name));
+}
+
+async function beginSignup() {
   showError(null);
+  const title = $("name").value.trim();
+  if (!title) {
+    $("name").focus();
+    return showError("Give the raffle a name first. It's shown on the phones.");
+  }
+  $("open-signup").disabled = true;
+  try {
+    const key = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    await openSignup(key);
+    signup = { key, title, seen: [], names: "" };
+    saveSignup();
+    await showSignup();
+  } catch {
+    showError("Signup can't be reached. Type the names instead.");
+  }
+  $("open-signup").disabled = false;
+}
+
+async function showSignup() {
+  $("open-signup").hidden = !!signup || !signupAvailable();
+  $("signup").hidden = !signup;
+  $("csv-row").hidden = !!signup; // a CSV replaces the list, and with it the signups
+  const run = ++polling;
+  if (!signup) return;
+  const room = toHex(await sha256(signup.key));
+  const link = new URL(`signup.html#${room}/${encodeURIComponent(signup.title)}`, location.href).href;
+  $("signup-qr").href = link;
+  $("signup-qr").replaceChildren(qrSvg(link));
+  $("signup-status").textContent = "Waiting for names…";
+  while (run === polling) {
+    try {
+      const list = await listSignups(signup.key);
+      if (run !== polling) return;
+      takeIn(list);
+      $("signup-status").textContent = `${list.length} signed up`;
+    } catch {
+      if (run === polling) $("signup-status").textContent = "Connection lost, trying again. You can type names below.";
+    }
+    await wait(POLL_MS);
+  }
+}
+
+/** Stop signup and take in the last names. False if the host wants to wait because the server is gone. */
+async function endSignup() {
+  if (!signup) return true;
+  const { key } = signup;
+  try {
+    takeIn(await closeSignup(key));
+    deleteSignup(key).catch(() => {}); // the names are here now; leftovers go after 2 days
+  } catch {
+    if (!confirm("Signup can't be reached, so the last few names may be missing. Go on with the names in the list?")) return false;
+  }
+  signup = null;
+  localStorage.removeItem(DRAFT);
+  await showSignup();
+  return true;
+}
+
+function parsePrizes(text) {
+  const amounts = new Map(); // the same prize on two lines counts as one
+  for (const line of cleanNames(text.split("\n"))) {
+    const [, amount, name] = /^(?:(\d+)\s*[x×]?\s+)?(.+)$/i.exec(line);
+    amounts.set(name, (amounts.get(name) ?? 0) + Number(amount ?? 1));
+  }
+  return [...amounts].map(([name, amount]) => ({ name, amount }));
+}
+
+async function start(event) {
+  event.preventDefault();
+  if (busy) return;
+  busy = true;
+  try {
+    await startRaffle();
+  } catch (e) {
+    showError(e);
+  }
+  busy = false;
+  $("draw").disabled = !box;
+}
+
+async function startRaffle() {
+  showError(null);
+  if (!(await endSignup())) return;
   const name = $("name").value.trim();
   const raffle =
     mode() === "winners"
@@ -96,7 +201,7 @@ function start(event) {
   if (places > raffle.names?.length) return showError(`There are only ${raffle.names.length} participants.`);
   game = { raffle, places, draws: [] };
   save();
-  render();
+  await render();
 }
 
 // ------------------------------------------------------------------------------------------- drawing
@@ -190,7 +295,7 @@ async function render() {
   const done = state.done || (!bag && draws.length >= places);
   $("live-name").textContent = raffle.name;
   $("progress").textContent = bag
-    ? `${state.left.length - raffle.blanks} prizes and ${raffle.blanks} blanks in the bag`
+    ? `${state.left.length - raffle.blanks} of ${state.total - raffle.blanks} prizes left`
     : `${raffle.names.length} participants · ${draws.length} of ${places} drawn`;
   $("label").textContent = !last ? "" : bag ? `Draw ${results.length}` : places === 1 ? "Winner" : `Winner ${results.length}`;
   $("winner").textContent = !last ? "Ready to draw" : bag && last.item === BLANK ? "Blank, not this time" : last.item;
@@ -200,7 +305,8 @@ async function render() {
   $("draw").hidden = done;
   $("draw").textContent = bag ? "Draw a prize" : places === 1 ? "Draw the winner" : `Draw winner ${draws.length + 1}`;
   $("list").replaceChildren(...results.map((r) => el("li", {}, r.item ?? "?")));
-  $("list").hidden = results.length < 2;
+  $("list").hidden = bag || results.length < 2;
+  $("prize-list").replaceChildren(...(bag ? prizeLines(raffle, results) : []));
 
   $("qr-box").hidden = $("copy").hidden = !last || !state.ok;
   $("save").hidden = true;
@@ -214,6 +320,7 @@ async function render() {
   };
   $("save").hidden = bag;
   $("qr").href = link;
+  $("qr-box").classList.toggle("large", link.length > 700); // more draws, finer code: keep it scannable
   $("qr").replaceChildren(...(fits ? [qrSvg(link)] : []));
   $("qr-text").textContent = fits ? "Scan to verify" : "Too many draws for a QR code. Share the link instead.";
 }
@@ -227,6 +334,7 @@ function saveList() {
 function newRaffle() {
   if (game?.draws.length && !confirm("Start a new raffle? Copy the verify link first if you still need this one.")) return;
   game = null;
+  $("names").value = ""; // the next raffle starts with an empty list
   localStorage.removeItem(STORE);
   showError(null);
   render();
@@ -239,6 +347,15 @@ function load() {
   } catch {
     // unreadable: start fresh
   }
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT));
+    if (draft && !game) {
+      [$("name").value, $("names").value] = [draft.title, draft.names];
+      signup = draft;
+    }
+  } catch {
+    // same here
+  }
 }
 
 async function main() {
@@ -250,6 +367,14 @@ async function main() {
     if (file) importCsv(file).catch(showError);
     $("csv").value = ""; // so the same file can be chosen again
   });
+  $("add").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault(); // don't start the raffle
+    addNames(cleanNames([$("add").value]));
+    $("add").value = "";
+  });
+  $("open-signup").addEventListener("click", beginSignup);
+  $("close-signup").addEventListener("click", endSignup);
   $("column").addEventListener("change", () => fillFromColumn(Number($("column").value)));
   $("draw").addEventListener("click", onDraw);
   $("reset").addEventListener("click", newRaffle);
@@ -266,6 +391,7 @@ async function main() {
   expected = await boxAddress();
   load();
   await render();
+  showSignup();
   if (!supported()) return showBox("To draw, open this page in Chrome or Edge on a computer. Verifying works in any browser.");
   navigator.hid.addEventListener("connect", async () => !box && !busy && useBox(await Dabao.remembered()));
   navigator.hid.addEventListener("disconnect", ({ device }) => {

@@ -124,6 +124,11 @@ export async function replay(raffle, draws, boxAddress, verifyMessage) {
   return { hash, total, results, ok: results.length > 0 && results.every((r) => r.ok), prev, left, done: prizesLeft() < 1, gap };
 }
 
+/** For a prize bag: [{name, amount, picked}], from the draws replay() checked. */
+export function prizeSummary(raffle, results) {
+  return raffle.prizes.map(({ name, amount }) => ({ name, amount, picked: results.filter((r) => r.item === name).length }));
+}
+
 // ------------------------------------------------------------------------------------------- verify links
 // DATA = base64url( version (1) | flags (1) | length of meta (3) | meta | draws (101 bytes each) )
 // meta is JSON, deflated if flags & 1. Short keys keep the QR code small.

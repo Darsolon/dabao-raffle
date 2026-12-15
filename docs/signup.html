@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#070b18">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/signup.js"></script>
+  <title>Sign up · Dabao Raffle</title>
+</head>
+<body>
+<header><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club"></header>
+<main id="app">
+  <p id="title" class="muted"></p>
+  <h1>Join the raffle</h1>
+  <form id="form" class="card" hidden>
+    <label for="name">Display name</label>
+    <input id="name" maxlength="40" required autocomplete="nickname">
+    <p class="small muted">The host sees this name. If you win, it's shown on screen and in the public verify link.</p>
+    <p id="error" class="error" role="alert" hidden></p>
+    <button id="send" type="submit">Sign up</button>
+  </form>
+</main>
+</body>
+</html>
