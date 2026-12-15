@@ -15,11 +15,11 @@
 <header><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club"></header>
 <main>
   <div id="app" aria-live="polite"><p class="muted">Checking the signature…</p></div>
-  <section class="why">
-    <h2>Why an open chip?</h2>
+  <details>
+    <summary>Why an open chip?</summary>
     <p>Most raffles ask you to trust someone’s computer. Here, the random number comes from the hardware random number generator in a <a href="https://github.com/baochip/baochip-1x">Baochip-1x</a>, and the same chip signs the result. The <a href="https://github.com/baochip/baochip-1x/tree/main/rtl/modules/crypto_trng/rtl">generator’s design source (RTL)</a> is public, and so is <a href="https://github.com/Darsolon/dabao-raffle/tree/main/raffle-app">our firmware</a>. You can inspect where the randomness comes from instead of taking our word for it.</p>
     <p class="small muted">The chip is mostly open: its bus fabric, USB interface and analog blocks are not.</p>
-  </section>
+  </details>
 </main>
 </body>
 </html>

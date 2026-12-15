@@ -25,38 +25,35 @@ async function render({ raffle, draws, claimed }, address) {
   }
   const { results } = state;
   const last = results.at(-1);
+  const several = results.length > 1;
   const nameOf = (r) => r.item ?? claimed[results.indexOf(r)];
   const bag = raffle.mode === "prize-bag";
   const number = `number ${last.position} of ${state.total}`;
   const drawn = claimed ? number : bag && last.item === BLANK ? "a blank" : last.item;
   const which = bag ? `Draw ${results.length} from the bag` : `Winner ${results.length}`;
   const later = /· part \d+$/.test(raffle.name);
+  const numbers = state.gap ? results.map((r) => r.draw).join(", ") : `${results[0].draw} to ${last.draw}`;
 
   // The headline says only what the signature proves. A name from the link is the host's word.
   show(
     el("p", { class: "muted" }, `${raffle.name} · ${which}`),
     el("h1", {}, el("span", { class: "ok" }, "Verified:"), ` ${drawn} was drawn`),
     claimed ? el("p", { class: "claim" }, `The host says number ${last.position} is `, el("strong", {}, nameOf(last)), ". The name itself isn’t signed.") : null,
-    claimed || bag ? null : el("p", { class: "claim" }, `They are ${number} on the list the Dabao signed.`),
-    el("div", { class: "verdict" }, el("strong", {}, "✓ Signed by our Dabao"), ", the small board that made this draw."),
+    claimed || bag ? null : el("p", { class: "claim" }, `They are ${number} on the signed list.`),
+    el("p", { class: "muted" }, "Signed by our Dabao, the small board that made this draw."),
     state.gap ? el("p", { class: "warn" }, `This Dabao also made ${missingDraws(results)}, not shown here. Ask the host why.`) : null,
-    bag ? el("h2", {}, "Prizes after this draw") : null,
-    bag ? el("ul", { class: "prizes" }, ...prizeLines(raffle, results)) : null,
-    !bag && results.length > 1 ? el("ol", { class: "winners" }, ...results.map((r) => (claimed ? el("li", {}, `Number ${r.position}`, el("span", { class: "muted" }, ` · ${nameOf(r)}`)) : el("li", {}, nameOf(r))))) : null,
-    el(
-      "details",
-      {},
-      el("summary", {}, "What was checked"),
+    bag ? more("Prizes after this draw", el("ul", { class: "prizes" }, ...prizeLines(raffle, results))) : null,
+    !bag && several ? more(`All ${results.length} winners`, el("ol", { class: "winners" }, ...results.map((r) => (claimed ? el("li", {}, `Number ${r.position}`, el("span", { class: "muted" }, ` · ${nameOf(r)}`)) : el("li", {}, nameOf(r)))))) : null,
+    more(
+      "What was checked",
       el(
         "ul",
         {},
-        el("li", {}, `${results.length === 1 ? "The signature is" : `All ${results.length} signatures are`} by our Dabao.`),
+        el("li", {}, several ? `Our Dabao signed all ${results.length} draws, in this order. None of them was changed.` : "Our Dabao signed this draw. It wasn’t changed."),
         el("li", {}, `The pick follows from the signed random number: place ${last.pick} of the ${last.remaining} still in.`),
-        claimed ? null : el("li", {}, `It points to this ${bag ? "item" : "name"} in the signed list of ${state.total}.`),
-        results.length > 1 ? el("li", {}, "The draws shown are in the order they were signed, and none of them was changed.") : null,
-        el("li", {}, `The Dabao counts every draw it makes. ${results.length === 1 ? `This was number ${last.draw}` : `These were numbers ${state.gap ? results.map((r) => r.draw).join(", ") : `${results[0].draw} to ${last.draw}`}`}.`),
+        el("li", {}, `The Dabao counts every draw it makes. ${several ? `These were numbers ${numbers}` : `This was number ${last.draw}`}.`),
       ),
-      el("p", {}, "What this can’t show"),
+      el("h2", {}, "What this can’t show"),
       el(
         "ul",
         {},
@@ -65,15 +62,13 @@ async function render({ raffle, draws, claimed }, address) {
         later ? el("li", {}, "Whether this bag holds exactly what was left of the part before. Compare both codes: the draw numbers should continue without a gap.") : null,
       ),
       claimed ? listCheck(raffle, draws, address) : null,
-      el("p", { class: "small muted" }, "Signed text"),
-      el("pre", {}, last.text),
-      el("p", { class: "small muted" }, "Signature"),
-      el("pre", {}, last.signature),
-      el("p", { class: "small muted" }, "The Dabao’s address"),
-      el("pre", {}, address),
+      more("Signed text and signature", el("pre", {}, last.text), el("pre", {}, last.signature), el("p", { class: "small muted" }, "The Dabao’s address"), el("pre", {}, address)),
     ),
   );
 }
+
+/** A row that opens on tap, for what most people don't need. */
+const more = (title, ...content) => el("details", {}, el("summary", {}, title), ...content);
 
 /** The draw numbers skipped between the draws shown, as text: "draw 43" or "draws 43, 45 to 47". */
 function missingDraws(results) {
@@ -86,11 +81,12 @@ function missingDraws(results) {
  * So the names are the host's word until someone checks them against the list file. */
 function listCheck(raffle, draws, address) {
   const input = el("input", { type: "file", accept: ".json", id: "list-file", class: "visually-hidden" });
-  const note = el("p", { class: "small" }, "To check the name too, ask the host for the list file. It must have the SHA-256 in the signed text.");
+  const note = el("p", { class: "small" }, "To check the name too, ask the host for the list file.");
   input.addEventListener("change", async () => {
     const names = await namesFromFile(new Uint8Array(await input.files[0].arrayBuffer()), raffle.hash);
-    if (names) await render({ raffle: { name: raffle.name, mode: raffle.mode, names }, draws, claimed: null }, address);
-    else note.textContent = "That isn’t the list this Dabao signed.";
+    if (!names) return void (note.textContent = "That isn’t the list this Dabao signed.");
+    await render({ raffle: { name: raffle.name, mode: raffle.mode, names }, draws, claimed: null }, address);
+    scrollTo(0, 0); // the headline changed
   });
   return el("div", {}, note, el("label", { class: "button secondary", for: "list-file" }, "Check with the list file"), input);
 }
