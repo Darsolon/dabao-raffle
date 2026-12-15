@@ -54,7 +54,7 @@ edit the list before starting.
 ## Run a raffle
 
 You need Chrome or Edge on a computer. Plug the board in, **press PROG** (the button next to the USB
-connector) to start the app, open the live page and click *Connect Dabao*.
+connector) to start the app, open the live page and click *Connect board*.
 
 Backup without a browser: `host/raffle.py` makes the same draws and links from the command line.
 
@@ -87,7 +87,7 @@ python host/raffle.py draw friday-raffle
 3. Copy `loader.uf2`, `xous.uf2` and `apps.uf2` from `xous-core/target/riscv32imac-unknown-xous-elf/release/`
    to the drive, and eject it.
 4. Press PROG. On the first start the board makes its own signing key and keeps it across restarts.
-5. Open the [live page](https://darsolon.github.io/dabao-raffle/) in Chrome or Edge, click *Connect Dabao* and
+5. Open the [live page](https://darsolon.github.io/dabao-raffle/) in Chrome or Edge, click *Connect board* and
    draw. The verify page shows "Signed by Dabao 0x…" with your board's address and says that it isn't the
    official demo box. You don't need to change `docs/box.json`.
 

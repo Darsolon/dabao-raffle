@@ -1,266 +1,323 @@
+/* Fonts: SIL Open Font License, see fonts/. Served from here, so no visitor's address goes to a font service. */
+@font-face { font-family: "Archivo"; src: url("fonts/archivo-latin-ext.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Archivo"; src: url("fonts/archivo-latin.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-latin-ext.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* ------------------------------------------------------------------------------------------ tokens */
 :root {
-  --bg: #0b0d14;
-  --panel: #11141c;
-  --line: #262a35;
-  --control: #646b7c; /* borders of fields and buttons, 3:1 on the background */
-  --text: #eef0f5;
-  --muted: #a3a9b8;
-  --hint: #7f8798; /* example text in empty fields */
-  --accent: #8fb0ff; /* the main action, links, the selection and focus, nothing else */
-  --ok: #4cc38a;
-  --bad: #ff8585;
-  --warn: #ffcf4a;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Lucide icons (ISC license) */
-  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
-  --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01'/%3E%3C/svg%3E");
-  color-scheme: dark;
-  accent-color: var(--accent);
+  --paper: #fafaf8;
+  --ticket: #ffffff;
+  --ink: #111111;
+  --muted: #595956;
+  --faint: #8a8a86; /* dotted leaders, dashed rules and the empty ticket number, never text to read */
+  --accent: #2b1dff; /* the primary button, the stamp and "connected", nothing else */
+  --line: 2px;
+  --radius: 4px;
+  --sans: Archivo, "Arial Narrow", Arial, sans-serif;
+  --mono: "JetBrains Mono", Menlo, Consolas, monospace;
+  --pad: 20px; /* inside a ticket */
+  --gap: 28px; /* between the parts of a page */
+  color-scheme: light;
+  accent-color: var(--ink);
 }
 
-::selection { background: var(--accent); color: var(--bg); }
-
+/* ------------------------------------------------------------------------------------------ base */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-header, main { max-width: 860px; margin: 0 auto; padding: 20px; }
-main { padding-bottom: 64px; }
-.logo { display: block; width: auto; height: 48px; }
-
-h1 { font-size: clamp(2rem, 7vw, 3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; margin: 16px 0 12px; overflow-wrap: anywhere; }
+::selection { background: var(--ink); color: var(--paper); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.4 var(--sans); }
+h1, h2, p, dl, dd, ol, ul, pre, fieldset { margin: 0; padding: 0; }
+h1, h2, .display { font-weight: 800; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+h1 { font-size: 3.75rem; text-wrap: balance; }
 h1:focus { outline: none; } /* only focused by script, for screen readers */
-h2 { font-size: 1.4rem; font-weight: 500; margin: 0 0 8px; }
-p { margin: 16px 0; }
+h2 { font-size: 2.125rem; line-height: 1; }
+a { color: inherit; text-underline-offset: 4px; }
 strong { font-weight: 600; }
-a { color: var(--accent); text-underline-offset: 0.15em; }
-h1, .lead { text-wrap: pretty; }
-.lead { font-size: 1.2rem; color: var(--muted); margin: 8px 0 24px; }
+.mono, pre { font-family: var(--mono); }
 .muted { color: var(--muted); }
-.small { font-size: 0.85rem; }
-.ok { color: var(--ok); }
-.bad { color: var(--bad); }
-pre { font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; }
-pre { white-space: pre-wrap; margin: 0 0 1em; }
+.small { font-size: 1rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible, :has(+ .visually-hidden:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin: 20px 0; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* ------------------------------------------------------------------------------------------ components */
+/* Ticket: parts divided by perforations. <div class="ticket"><div>…</div><div class="perforation"></div><div>…</div></div> */
+.ticket { border: var(--line) solid var(--ink); border-radius: var(--radius); background: var(--ticket); }
+.ticket > :not(.perforation) { padding: var(--pad); display: flex; flex-direction: column; gap: 12px; }
 
+/* Perforation: a dashed line that ends in round notches on the ticket's edge. */
+.perforation { position: relative; flex: none; height: 0; border-top: var(--line) dashed var(--ink); }
+.perforation::before, .perforation::after {
+  content: "";
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.perforation::before { left: -13px; clip-path: inset(0 0 0 11px); }
+.perforation::after { right: -13px; clip-path: inset(0 11px 0 0); }
+
+/* ReceiptRow: label, dotted leader, value. <dl class="receipt"><div><dt>…</dt><dd>…</dd></div></dl> */
+.receipt { display: flex; flex-direction: column; gap: 6px; }
+.receipt > div { display: flex; align-items: baseline; gap: 10px; }
+.receipt > div::before { content: ""; order: 1; flex: 1 0 24px; border-bottom: 2px dotted var(--faint); }
+.receipt dt { max-width: 70%; overflow-wrap: break-word; }
+.receipt dd { order: 2; max-width: 70%; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.receipt dd.mono { font-variant-numeric: tabular-nums; }
+.receipt .gone { color: var(--muted); }
+
+/* Stamp: only for a signature that was checked and is good. */
+.stamp { align-self: center; margin: 16px 0 18px; padding: 5px; border: 5px solid; border-radius: 6px; color: var(--accent); rotate: -4deg; }
+.stamp > div { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 20px; border: 2px solid; border-radius: 2px; text-align: center; }
+.stamp .display { display: flex; align-items: center; gap: 10px; font-size: 3.875rem; line-height: 1; }
+.stamp .display::after { content: ""; width: 0.68em; height: 0.68em; background: currentColor; mask: var(--check) center / contain no-repeat; }
+.stamp .long { font-size: clamp(1.875rem, 9.5vw, 2.5rem); white-space: nowrap; }
+.stamp p:last-child { font-size: 1.25rem; font-weight: 600; line-height: 1.35; }
+.stamp .mono { display: block; font-size: 1.375rem; font-weight: 800; }
+
+/* PrimaryButton: one per page. Every other button is an outline. */
 button, .button {
-  display: inline-block;
-  font: inherit;
-  font-weight: 500;
-  color: var(--bg);
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
   padding: 8px 20px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: 600 1.125rem/1.2 var(--sans);
   cursor: pointer;
 }
-.secondary { color: var(--text); background: none; border-color: var(--control); }
+.primary { min-height: 68px; padding: 8px 36px; border: 0; background: var(--accent); color: #ffffff; font-size: 1.5rem; font-weight: 700; font-stretch: 85%; }
+.plain { min-height: 48px; padding: 0; border: 0; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
 @media (hover: hover) { /* on a touch screen these would stick after a tap */
-  a:hover { color: var(--text); }
-  summary:hover { color: var(--accent); }
-  :is(button, .button):hover { background: #adc5ff; border-color: #adc5ff; }
-  .secondary:hover { background: var(--line); border-color: var(--muted); }
+  :is(button, .button, summary):not(.primary, .plain):hover { background: var(--ink); color: var(--paper); }
+  .primary:hover { background: var(--ink); }
+  :is(a, .plain):hover { text-decoration-thickness: 2px; }
 }
-:is(button, .button):active { transform: scale(0.98); }
-:is(button:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; pointer-events: none; }
-:focus-visible, :has(+ .visually-hidden:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-#draw { font-size: 1.4rem; padding: 12px 32px; }
-#draw.secondary { font-size: 1rem; padding: 8px 16px; }
+:is(button, .button):active { translate: 0 1px; }
+:is(button:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
 
-label, legend { display: block; font-weight: 500; margin: 20px 0 8px; }
-form > label:first-child { margin-top: 0; }
-fieldset { border: 0; padding: 0; margin: 20px 0 0; }
-legend { padding: 0; margin-top: 0; }
-.choice { display: inline-block; font-weight: 400; margin: 0 20px 0 0; padding: 8px 0; }
-/* Four ways to fill one list */
-.group { border-block: 1px solid var(--line); margin: 24px 0; padding: 24px 0 8px; }
-.group .row { margin: 0; }
-.group > .row { margin-top: 16px; }
-.row label { margin: 0; }
-.row > .error { flex-basis: 100%; margin: 0; }
-input:not([type="radio"], [type="checkbox"]), textarea, select {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--control);
-  border-radius: 10px;
+/* TicketNumber */
+.ticket-number { margin-left: -0.05em; font: 800 8.25rem/0.86 var(--mono); letter-spacing: -0.04em; }
+.ticket-number.none { color: var(--faint); }
+
+/* Note: something went wrong or needs a look. Ink, not colour: the accent only means "good". */
+:root {
+  /* Lucide icons (ISC license) */
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23000' stroke-width='8'%3E%3Cpath d='M4 21 15 32 36 8'/%3E%3C/svg%3E");
+  --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+.note { display: flex; gap: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.note::before { content: ""; flex: none; width: 1.4em; height: 1.4em; background: currentColor; mask: var(--alert) center / contain no-repeat; }
+
+/* Fold: a full-width button that opens more. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 20px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "+"; font: 400 1.5rem/1 var(--mono); }
+.fold[open] > summary::after { content: "–"; }
+.fold > div { display: flex; flex-direction: column; gap: 16px; padding: 20px 0 8px; }
+.fold ul { padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+.fold h3 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+
+/* Proof: the long values, each under its name. */
+.proof { display: flex; flex-direction: column; gap: 16px; }
+.proof dt { color: var(--muted); font-size: 1rem; }
+.proof dd { font: 400 0.9375rem/1.5 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Fields */
+label, legend { display: block; padding: 0; font-weight: 600; }
+fieldset { border: 0; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+input:not([type="radio"], [type="checkbox"], [type="file"]), textarea, select {
+  width: 100%;
+  min-height: 56px;
   padding: 8px 12px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--ticket);
+  color: var(--ink);
+  font: 400 1.25rem/1.4 var(--sans);
 }
-input::placeholder { color: var(--hint); opacity: 1; }
-input:read-only { color: var(--muted); }
-#name, #add, textarea { width: 100%; }
-input[type="number"] { width: 8em; }
-form > button { margin-top: 24px; }
-[aria-invalid="true"] { border-color: var(--bad) !important; }
+input::placeholder { color: var(--muted); opacity: 1; }
+input:read-only { color: var(--muted); border-style: dashed; }
+input[type="number"] { width: 6em; font-family: var(--mono); }
+select { width: auto; max-width: 100%; }
+[type="radio"], [type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; }
+.choice { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; margin-right: 28px; font-weight: 400; }
+[aria-invalid="true"] { outline: 2px solid var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.row > .note { flex-basis: 100%; }
 
-.box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-#box-text { flex: 1 1 0; min-width: min(14em, calc(100% - 2em)); }
-.box::before { content: ""; flex: none; width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--muted); }
-.box.ok::before { background: var(--ok); }
-.box.bad::before { background: var(--bad); }
-.box, .box.ok, .box.bad { color: var(--text); }
-#connect { flex: none; }
-#progress, #signup-status, #signup-count, #count, .prizes { font-variant-numeric: tabular-nums; }
-.error { color: var(--bad); }
+/* ------------------------------------------------------------------------------------------ phone pages */
+.logo { display: block; width: auto; height: 52px; }
+.phone { display: flex; flex-direction: column; gap: var(--gap); max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: 24px 20px 28px; }
+.phone .logo { align-self: flex-start; }
+.phone main, .phone form, #app { display: flex; flex-direction: column; gap: var(--gap); }
+.phone main { flex: 1; }
+.phone .head { display: flex; flex-direction: column; gap: 10px; }
+.phone .person { font-size: 2.75rem; line-height: 1; }
+.phone.signup form { flex: 1; }
+.phone.signup form > .primary { width: 100%; margin-top: auto; }
+.phone .result { font-size: 3.25rem; line-height: 1; }
+.phone .result.alone { font-size: 4.5rem; }
+.phone .ticket .ticket-number + .result { margin-top: 4px; }
+.folds { display: flex; flex-direction: column; gap: 12px; }
+.why { display: flex; flex-direction: column; gap: 10px; padding-top: 24px; border-top: var(--line) dashed var(--ink); }
+.why p { max-width: 65ch; }
 
-/* Icons take the colour and the size of their text. */
-#signed::before, .check::before, .cross::before, .warn::before { content: ""; flex: none; width: 1em; height: 1em; background: currentColor; mask: var(--check) center / contain no-repeat; }
-#signed.bad::before, .cross::before { mask-image: var(--cross); }
-.cross { display: flex; align-items: center; gap: 12px; }
-.check { display: flex; align-items: center; gap: 8px; }
-.signer { margin-bottom: 4px; }
-.signer + p { margin-top: 4px; }
-.warn { display: flex; gap: 12px; }
-.warn::before { width: 1.25em; height: 1.5em; background: var(--warn); mask-image: var(--alert); }
-#signed { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 0.4em; }
+/* ------------------------------------------------------------------------------------------ host page */
+.host { display: flex; flex-direction: column; gap: var(--gap); min-height: 100dvh; padding: 28px clamp(16px, 4vw, 48px) 36px; }
+.host header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; }
+.host .logo { height: 56px; }
+.host .brand { display: flex; align-items: center; gap: 24px; font-size: 1.625rem; }
+.status { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 1rem; }
+.status::before { content: ""; flex: none; width: 12px; height: 12px; border: var(--line) solid var(--ink); }
+.status.ok::before { border: 0; background: var(--accent); }
+.host main { flex: 1; display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+.help { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.help span { flex: 1 1 14em; max-width: 60ch; }
 
-/* The draw number, set like the number on a raffle ticket. */
-.number { font-family: var(--mono); font-size: 0.85em; font-variant-numeric: tabular-nums; color: var(--muted); }
-#number { margin-left: 0.4em; }
+#plug { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 48px 72px; min-height: 60vh; }
+#plug > * { flex: 1 1 320px; min-width: 0; }
+#plug > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
+#plug h1 { font-size: clamp(3.25rem, 7.4vw, 6rem); }
+#plug .lead { max-width: 24em; font-size: 1.375rem; }
+#plug .primary { min-height: 72px; font-size: 1.625rem; }
+#plug svg { display: block; width: 100%; height: auto; }
 
-.stage { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; min-height: 300px; text-align: center; }
-.result { flex: 1 1 280px; }
-.result p { margin: 0.3em 0; }
-.big { font-size: clamp(2.2rem, 8vw, 4rem); font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
-.qr-box { flex: 0 1 380px; }
-.qr-box.large { flex-basis: 600px; }
-.qr svg { display: block; width: 100%; background: #fff; border-radius: 8px; }
-.qr-box p { margin: 8px 0 0; }
+#setup { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 20px; }
+#setup .ticket { --pad: clamp(20px, 4vw, 32px); }
+#setup .ticket > :not(.perforation) { gap: 20px; }
+#winners-fields, #bag-fields { display: contents; }
+#setup > .primary { width: 100%; min-height: 80px; font-size: 1.75rem; }
 
-.winners { font-size: 1.2rem; padding-left: 1.6em; }
-.winners li { padding: 4px 0; overflow-wrap: anywhere; }
-.prizes { list-style: none; padding: 0; font-size: 1.1rem; }
-.prizes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.prizes .gone { color: var(--muted); }
+/* The numbered list of who is in */
+.tally { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 32px; font-size: 1.375rem; }
+.tally p { display: flex; align-items: baseline; gap: 14px; }
+.count { font: 800 4rem/1 var(--mono); }
+.entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); align-content: start; column-gap: 28px; border-top: var(--line) solid var(--ink); list-style: none; }
+.entries li { display: flex; align-items: center; gap: 12px; height: 40px; border-bottom: 1px dashed var(--faint); }
+.entries .mono { font-weight: 700; }
+.entries li > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.claim { font-size: 1.2rem; margin: 0.6em 0; overflow-wrap: anywhere; }
-details { max-width: 70ch; border-top: 1px solid var(--line); }
-p + details, #app:has(> :is(p, button):last-child) + details { margin-top: 36px; }
-summary { cursor: pointer; padding: 12px 0; font-weight: 500; }
-summary:active { color: var(--accent); }
-details[open] { padding-bottom: 12px; }
-details h2 { margin-top: 1.2em; font-size: 1rem; }
-details ul, details ol, summary + p { margin-top: 0; }
-details details { margin-top: 24px; }
+.qr svg { display: block; width: 100%; height: auto; background: var(--ticket); }
+.join { display: flex; flex-wrap: wrap; gap: 32px 64px; }
+.join > :first-child { flex: 0 1 360px; display: flex; flex-direction: column; gap: 20px; }
+.join > :last-child { flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.full { display: flex; flex-direction: column; gap: 24px; }
+.wide { width: 100%; min-height: clamp(72px, 12vh, 120px); font-size: clamp(1.75rem, 5vh, 3rem); font-weight: 800; font-stretch: 75%; }
 
-/* The verify page opens on a phone: the result comes right below the logo. */
-.verify main { padding-top: 4px; }
-.verify .muted:first-child { margin-top: 0; }
-.verify :is(p, li) { text-wrap: pretty; }
-.whole { display: inline-block; } /* "T-shirt" moves to the next line in one piece */
-@media (max-height: 480px) { /* a phone on its side */
-  .verify header { padding-block: 12px; }
-  .verify .logo { height: 36px; }
-  .verify h1 { font-size: 2rem; }
-  .verify #app > p { margin-block: 0.4em; }
-  .verify p + details { margin-top: 16px; }
+/* The winning ticket */
+#ready { display: flex; flex-direction: column; gap: 16px; }
+#ready h1 { font-size: clamp(2.5rem, 8vh, 5rem); line-height: 1.15; } /* room for the dots of Ä and Ö */
+.signup-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.signup-actions .wide { flex: 1 1 16em; width: auto; }
+#actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#actions .primary:not(.wide) { font-size: 1.375rem; min-height: 64px; }
+.topline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; }
+#result { display: flex; min-width: 0; }
+#result > div { flex: 1; min-width: 0; margin: auto 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 48px; }
+#result .ticket-number { font-size: calc(var(--fit, 1) * var(--number-size)); }
+#winner { max-width: 100%; font-size: calc(var(--fit, 1) * var(--name-size)); overflow-wrap: normal; }
+#winner.split { overflow-wrap: anywhere; }
+#live { --number-size: min(34vw, 8.25rem); --name-size: clamp(3.25rem, 12vw, 5rem); }
+#live.bag { --name-size: clamp(3.5rem, 15vw, 7rem); }
+#stub h2 { font-size: 2.25rem; }
+#stub .qr { max-width: 400px; }
+#stub .mono { font-weight: 600; white-space: nowrap; }
+
+@media (min-width: 900px) {
+  #ticket { display: flex; }
+  #ticket > #ticket-main { flex: 1; min-width: 0; gap: 20px; padding: clamp(20px, 3vh, 40px) clamp(20px, 3vw, 48px); }
+  #ticket > #stub { flex: none; justify-content: center; gap: 16px; padding: clamp(20px, 3vh, 40px) clamp(20px, 2.5vw, 40px); }
+  #stub { --code: min(30vw, 400px); }
+  #stub > * { width: var(--code); }
+  #ticket > .perforation { width: 0; height: auto; border-top: 0; border-left: var(--line) dashed var(--ink); }
+  #ticket > .perforation::before { left: -13px; top: -13px; clip-path: inset(11px 0 0 0); }
+  #ticket > .perforation::after { left: -13px; right: auto; top: auto; bottom: -13px; clip-path: inset(0 0 11px 0); }
+  #live { --number-size: min(18vw, 26vh); --name-size: min(7.5vw, 13vh); }
+  #live.bag { --name-size: min(11vw, 22vh); }
 }
 
-.why p { max-width: 70ch; }
-.why { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 28px; }
+/* On a projector or a laptop, the raffle and the signup code fill the window and nothing scrolls but lists. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .host:is([data-view="join"], [data-view="live"]) {
+    --gap: clamp(16px, 3vh, 36px);
+    height: 100dvh;
+    padding-block: clamp(16px, 3.5vh, 40px);
 
-/* The reveal: the result lands, then its proof follows. */
-@media (prefers-reduced-motion: no-preference) {
-  button, .button, summary, a { transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease); }
-  #winner.landing { animation: land 0.7s var(--ease); }
-  #signed.landing { animation: follow 0.5s 0.45s var(--ease) backwards; }
-  #qr-box.landing { animation: follow 0.6s 0.6s var(--ease) backwards; }
-}
-@keyframes land { from { color: var(--accent); transform: scale(0.86); filter: blur(6px); } }
-@keyframes follow { from { opacity: 0; } }
-
-/* The raffle and the signup code fill the window: projected, or on a laptop at a booth. The text and the
- * buttons are on the left, the code is on the right. Smaller windows keep the scrolling page above. */
-.big.split { overflow-wrap: anywhere; }
-
-@media (min-width: 900px) and (min-height: 480px) {
-  body:not([data-view="setup"])[data-view] {
-    --edge: clamp(20px, 3vh, 40px);
-    --logo: clamp(44px, 7vh, 84px);
-    --code: min(43vw, 100dvh - 2 * var(--edge) - 7vh);
-
-    header { position: absolute; max-width: none; padding: var(--edge); }
-    .logo { height: var(--logo); }
-    main {
-      display: flex;
-      flex-direction: column;
-      max-width: none;
-      height: 100dvh;
-      padding: var(--edge) calc(var(--code) + 2.5 * var(--edge)) var(--edge) var(--edge);
-    }
-    .box {
-      flex: none;
-      min-height: var(--logo);
-      margin: 0 0 2vh calc(var(--logo) * 2.9 + 24px);
-    }
-    .error { flex: none; margin: 0 0 1vh; }
-
-    .full { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    header, .help, #error { flex: none; }
+    .full { flex: 1; min-height: 0; gap: var(--gap); }
     .full > * { flex: none; }
-    .full h1 { margin: 0; font-size: clamp(1.6rem, 5vh, 3.6rem); text-wrap: balance; }
-    #progress { margin: 0.5vh 0 0; font-size: clamp(1rem, 3vh, 2.2rem); }
+    button:not(.primary, .plain) { min-height: 48px; }
+    .entries { overflow-y: auto; min-height: 0; scrollbar-color: var(--ink) transparent; }
+    .entries li { height: clamp(38px, 5vh, 64px); font-size: clamp(1.125rem, 2.4vh, 1.75rem); }
+    .count { font-size: clamp(3rem, 9vh, 6rem); }
 
-    .stage {
-      flex: 1 1 0;
-      flex-wrap: nowrap;
-      min-height: 0;
-      margin: 0;
-      padding: 0;
-      background: none;
-      border: 0;
-      text-align: left;
-    }
-    .result { display: flex; flex: 1; flex-direction: column; min-width: 0; height: 100%; }
-    .result::before, .result::after { content: ""; flex: 1; }
-    .result p { flex: none; margin: 0.4vh 0; font-size: clamp(1.1rem, 3.6vh, 2.6rem); }
-    .result #signed { justify-content: flex-start; }
-    #number { border-left: 2px dashed var(--control); padding-left: 0.8em; } /* the perforation */
-    .result .big { transform-origin: 0 50%; font-size: 17vh; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: normal; text-wrap: balance; }
-    .result .big.split { overflow-wrap: anywhere; }
+    .join { flex: 1; flex-wrap: nowrap; min-height: 0; }
+    .join > :first-child { flex: none; gap: 2vh; width: min(38vw, 100dvh - 2 * clamp(16px, 3.5vh, 40px) - 56px - 2 * var(--gap) - clamp(72px, 12vh, 120px) - clamp(3rem, 9vh, 6rem) - 4vh - 1.5em); }
+    .join > :last-child { flex: 1; min-height: 0; }
+    .join h1 { font-size: clamp(3rem, 9vh, 6rem); }
 
-    .qr-box {
-      position: absolute;
-      top: 0;
-      right: var(--edge);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      width: var(--code);
-      height: 100dvh;
-      text-align: center;
-    }
-    .qr-box p { margin: 1vh 0 0; color: var(--text); font-size: clamp(1.1rem, 3.4vh, 2.4rem); }
-    .qr-box.empty { top: calc(50dvh - var(--code) / 2); height: var(--code); }
-    .qr-box.empty p { margin: 0; color: var(--muted); text-wrap: balance; }
+    #ready { flex: 1; min-height: 0; }
+    #ready > .receipt { overflow-y: auto; font-size: clamp(1.25rem, 3.4vh, 2.5rem); }
+    .topline { font-size: clamp(1.125rem, 2.8vh, 2.25rem); }
+    #ticket { flex: 1; min-height: 0; }
+    #ticket-main { min-height: 0; }
+    #ticket-main > * { flex: none; }
+    #ticket-main > #result { flex: 1; min-height: 0; }
+    #ticket-main > .receipt { font-size: clamp(1.125rem, 2.6vh, 2rem); }
+    #ticket-main > #list, #ticket-main > #prize-list { flex: 0 1 auto; min-height: 2.8em; max-height: 24vh; overflow-y: auto; }
+    #stub { --code: min(30vw, 44vh); }
+    #stub .qr { max-width: none; }
+    #stub h2 { font-size: clamp(2rem, 5vh, 3.75rem); }
+    #stub p { font-size: clamp(1.125rem, 2.5vh, 2rem); }
 
-    .winners, .prizes {
-      flex: 0 1 auto;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
-      gap: 0 1.5em;
-      min-height: 3em;
-      max-height: 30vh;
-      margin: 0;
-      overflow-y: auto;
-      font-size: clamp(1rem, 2.4vh, 1.8rem);
-      scrollbar-color: var(--line) transparent;
+    /* Many draws make a fine code: it gets all the height there is, and the buttons move onto the ticket (draw.js). */
+    #live.large #stub {
+      --code: min(44vw, 100dvh - 2 * clamp(16px, 3.5vh, 40px) - var(--gap) - 56px - 56px - clamp(44px, 9vh, 96px));
+      flex-flow: row wrap;
+      justify-content: space-between;
+      align-content: center;
+      align-items: baseline;
+      width: calc(var(--code) + 32px);
+      padding: 14px 16px;
+      gap: 8px 16px;
     }
-    .winners { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr)); }
-    .prizes li { padding: 0.35em 0; }
-    .full > .row { order: 1; margin: 2vh 0 0; } /* below the lists */
-    .full .secondary { padding: 8px 16px; font-size: 1rem; }
+    #live.large #stub > * { width: auto; }
+    #live.large #stub > .qr, #live.large #stub > #no-code { width: var(--code); }
+    #live.large #stub h2 { font-size: clamp(1.5rem, 4vh, 3rem); }
+    #live.large #stub p { font-size: clamp(1rem, 2vh, 1.5rem); }
+    #live.large #ticket-main { gap: 14px; }
+    #live.large #result { flex: 1 0 20vh; min-height: 20vh; }
+    #live.large #list { min-height: 1.4em; }
+    #live.large { --number-size: min(13vw, 19vh); --name-size: min(6vw, 10vh); }
+    #live.large.bag { --name-size: min(8vw, 16vh); }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #stub.landing { animation: follow 400ms ease-out; }
+  #app .stamp { animation: press 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@keyframes follow { from { opacity: 0; } }
+@keyframes press { from { opacity: 0; scale: 1.25; } }

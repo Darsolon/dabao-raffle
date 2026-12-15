@@ -4,23 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#0b0d14">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235f8bff' d='M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#fafaf8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23111111' d='M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/signup.js"></script>
   <title>Sign up · Dabao Raffle</title>
 </head>
-<body>
+<body class="phone signup">
 <header><img class="logo" src="tbc-logo.png" width="480" height="166" alt="TUM Blockchain Club"></header>
 <main id="app">
-  <p id="title" class="muted"></p>
   <h1>Join the raffle</h1>
-  <form id="form" class="card" hidden>
-    <label for="name">Display name</label>
-    <input id="name" maxlength="40" required autocomplete="nickname">
-    <p class="small muted">The host sees this name, and it may appear on the screen during the draw. If you win, it’s also in the public verify link.</p>
-    <p id="error" class="error" role="alert" hidden></p>
-    <button id="send" type="submit">Sign up</button>
+  <form id="form" hidden>
+    <div class="ticket">
+      <div><p>Raffle</p><p id="title" class="display person"></p></div>
+      <div class="perforation" aria-hidden="true"></div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="40" required autocomplete="nickname" aria-describedby="name-note">
+        <p id="name-note" class="small muted">The host sees this name, and it may appear on the screen during the draw. If you win, it’s also in the public verify link.</p>
+        <p id="error" class="note" role="alert" hidden></p>
+      </div>
+    </div>
+    <button id="send" type="submit" class="primary">Join</button>
   </form>
 </main>
 </body>

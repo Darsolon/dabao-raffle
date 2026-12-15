@@ -22,14 +22,27 @@ export async function boxAddress() {
 export const shortAddress = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 export const verifyMessage = (text, signature) => window.ethers.verifyMessage(text, signature);
 
-/** The Dabao's own count of its draws, like the number on a raffle ticket: people can compare two screens. */
-export const drawNumber = ({ draw }) => `Dabao draw no. ${draw}`;
+/** The components in style.css, for the parts of the pages that scripts build. */
+export const perforation = () => el("div", { class: "perforation", "aria-hidden": "true" });
 
-/** What a prize bag still holds, one <li> per prize. */
-export function prizeLines(raffle, results) {
-  const lines = prizeSummary(raffle, results).map(({ name, amount, picked }) =>
-    el("li", picked === amount ? { class: "gone" } : {}, el("strong", {}, name), el("span", {}, `${picked} of ${amount} picked · ${amount - picked} left`)),
-  );
-  if (raffle.blanks) lines.push(el("li", {}, el("strong", {}, BLANK), el("span", { class: "muted" }, `${raffle.blanks} in the bag, put back if drawn`)));
-  return lines;
+/** ticket([...], [...]): each list of nodes is one part, with a perforation in between. */
+export const ticket = (...parts) => el("article", { class: "ticket" }, ...parts.flatMap((nodes, i) => [i ? perforation() : null, el("div", {}, ...nodes)]));
+
+/** Label, dotted leader, value. Numbers, counts and keys are set in mono. */
+export const receiptRow = (label, value, mono = true, gone = false) => el("div", gone ? { class: "gone" } : {}, el("dt", {}, label), el("dd", mono ? { class: "mono" } : {}, String(value)));
+export const receipt = (...rows) => el("dl", { class: "receipt" }, ...rows);
+
+export const note = (text) => el("p", { class: "note" }, text);
+
+/** A place in the list, as a ticket number: 31 is 031. */
+export const ticketNumber = (position, total) => String(position).padStart(Math.max(3, String(total).length), "0");
+
+/** The Dabao's own count of its draws: people can compare two screens. */
+export const drawNumberRow = ({ draw }) => receiptRow("Dabao draw no.", draw);
+
+/** What a prize bag still holds, one row per prize. */
+export function prizeRows(raffle, results) {
+  const rows = prizeSummary(raffle, results).map(({ name, amount, picked }) => receiptRow(name, `${amount - picked} of ${amount} left`, true, picked === amount));
+  if (raffle.blanks) rows.push(receiptRow(BLANK, `${raffle.blanks}, put back if drawn`));
+  return rows;
 }

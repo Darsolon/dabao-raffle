@@ -1,26 +1,33 @@
 // The page behind the signup QR code: signup.html#ROOM/RAFFLE-NAME
 import { toHex } from "./core.js";
-import { $, el } from "./dom.js";
+import { $, el, receipt, receiptRow, ticket } from "./dom.js";
 import { signUp, signupAvailable } from "./signup-api.js";
 
 /** Replace the page, and move the focus so screen readers say what happened. */
-function show(title, text) {
+function show(title, text, ...more) {
   const heading = el("h1", { tabindex: "-1" }, title);
-  $("app").replaceChildren(heading, el("p", { class: "lead" }, text));
+  $("app").replaceChildren(el("div", { class: "head" }, heading, el("p", {}, text)), ...more);
   heading.focus();
 }
 
 function main() {
   const [room, title = ""] = location.hash.slice(1).split("/");
   if (!/^[0-9a-f]{64}$/.test(room) || !signupAvailable()) return show("Nothing to sign up for", "Scan the signup code on the host’s screen.");
+  let raffle = "";
   try {
-    $("title").textContent = decodeURIComponent(title);
+    raffle = decodeURIComponent(title);
   } catch {
     // damaged name: the form works without it
   }
+  $("title").textContent = raffle || "Dabao Raffle";
   const store = `signup-${room}`;
   const saved = JSON.parse(localStorage.getItem(store) ?? "null") ?? { ticket: toHex(crypto.getRandomValues(new Uint8Array(16))) };
-  const done = () => show(`You’re in, ${saved.name}!`, "Watch the host’s screen for the draw. Wrong name? Tell the host.");
+  const done = () =>
+    show(
+      "You’re in",
+      "Stay in the room. The winner comes up on the host’s screen.",
+      ticket([el("p", {}, "Name"), el("p", { class: "display person" }, saved.name)], [receipt(receiptRow("Raffle", raffle || "Dabao Raffle", false)), el("p", { class: "small muted" }, "Wrong name? Tell the host.")]),
+    );
   if (saved.name) return done();
   localStorage.setItem(store, JSON.stringify(saved)); // the same ticket after a reload: never signed up twice
 
@@ -43,7 +50,7 @@ function main() {
       $("name").focus();
     };
     $("send").disabled = true;
-    $("send").textContent = "Signing up…";
+    $("send").textContent = "Joining…";
     $("error").hidden = true;
     try {
       const answer = await signUp(room, saved.ticket, name);
@@ -61,7 +68,7 @@ function main() {
       fail("No answer from the server. Try again, or tell the host your name.");
     }
     $("send").disabled = false;
-    $("send").textContent = "Sign up";
+    $("send").textContent = "Join";
   });
 }
 
